@@ -26,6 +26,7 @@ var TEXT_LIMIT = 8192; // la app rechaza textos más largos
 var OVERLAP_MS = 10 * 60 * 1000; // se re-miran los últimos 10 minutos; la app no duplica por id
 var MAX_THREADS = 50; // por ejecución
 var STATE_KEY = 'LAST_SENT_MS';
+var SENT_IDS_KEY = 'SENT_IDS'; // ids ya enviados que aún caen en la ventana de solapamiento
 
 function props_() {
   return PropertiesService.getScriptProperties();
@@ -39,6 +40,7 @@ function install() {
   }
   // Los últimos 2 días entran como sugerencias (para ver que funciona); luego solo lo nuevo.
   props.setProperty(STATE_KEY, String(Date.now() - 2 * 24 * 60 * 60 * 1000));
+  props.deleteProperty(SENT_IDS_KEY);
   ScriptApp.getProjectTriggers().forEach(function (trigger) {
     if (trigger.getHandlerFunction() === 'run') ScriptApp.deleteTrigger(trigger);
   });
@@ -58,6 +60,7 @@ function uninstall() {
  */
 function resend(days) {
   props_().setProperty(STATE_KEY, String(Date.now() - (days || 2) * 24 * 60 * 60 * 1000));
+  props_().deleteProperty(SENT_IDS_KEY);
   run();
 }
 
@@ -82,14 +85,21 @@ function run() {
     Math.floor(from / 1000);
   var threads = GmailApp.search(query, 0, MAX_THREADS);
 
+  // El último correo enviado cae siempre en la ventana de solapamiento: sin recordar qué ids ya se
+  // mandaron, la app recibía una llamada cada 5 minutos aunque no hubiera nada nuevo, y eso mantenía
+  // despierta la base de datos (se agotó la cuota de Neon en noviembre de 2026).
+  var sent = sentIds_(props);
+  var seen = [];
   var messages = [];
   var newest = since;
   threads.forEach(function (thread) {
     thread.getMessages().forEach(function (message) {
       var time = message.getDate().getTime();
       if (time < from) return;
-      messages.push(toPayload_(message));
+      var id = message.getId();
+      seen.push({ id: id, time: time });
       if (time > newest) newest = time;
+      if (sent.indexOf(id) === -1) messages.push(toPayload_(message));
     });
   });
   if (messages.length === 0) return; // nada nuevo: no se llama a la app
@@ -99,6 +109,21 @@ function run() {
   }
   // Solo si todo se mandó: si algo falló lanzó un error y se vuelve a intentar en 5 minutos.
   props.setProperty(STATE_KEY, String(newest));
+  // Solo los que la próxima ventana todavía verá (tras un reenvío de días no se guardan todos).
+  var keep = seen
+    .filter(function (item) { return item.time >= newest - OVERLAP_MS; })
+    .map(function (item) { return item.id; });
+  props.setProperty(SENT_IDS_KEY, JSON.stringify(keep));
+}
+
+/** Los ids que la ejecución anterior dejó enviados (una lista vacía si no hay o no se lee). */
+function sentIds_(props) {
+  try {
+    var ids = JSON.parse(props.getProperty(SENT_IDS_KEY) || '[]');
+    return Array.isArray(ids) ? ids : [];
+  } catch {
+    return [];
+  }
 }
 
 function toPayload_(message) {

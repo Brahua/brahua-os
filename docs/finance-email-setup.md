@@ -146,6 +146,16 @@ Si Google pausa el script por cuota, el correo sigue en tu Gmail y la siguiente 
 
 Si una regla nueva entiende un formato que antes era «No pude leerlo» (o quieres revisar más atrás), ejecuta **`resendWeek`** desde el editor (vuelve a mandar la última semana; para otro plazo, cambia el número de `resendWeek`). Los correos que eran ilegibles pasan a sugerencia **una vez**; lo que ya registraste o descartaste no cambia.
 
+## Actualizar el script
+
+Cuando cambie `docs/finance-email-apps-script.js` en el repo, el script de tu cuenta no se entera solo:
+
+1. Copia la versión nueva (`cat ~/dev/projects/brahua-os/docs/finance-email-apps-script.js | pbcopy`).
+2. En script.google.com, abre «brahua-os · gastos», selecciona todo el código del editor, pégalo encima y guarda (⌘S).
+3. **No ejecutes `install`:** el disparador de cada 5 minutos sigue y el script sigue desde donde iba.
+
+Desde diciembre de 2026 el script recuerda qué correos ya mandó y solo llama a la app cuando hay alguno nuevo. Antes, el último correo enviado se volvía a mandar cada 5 minutos, y eso mantenía despierta la base de datos hasta agotar la cuota gratuita de Neon (noviembre de 2026).
+
 ## Rotar el secreto o desinstalar
 
 - **Rotar:** repite el paso 2 con `--force`, el paso 3 y cambia la propiedad `FINANCE_EMAIL_SECRET` del script. Entre un paso y otro el script recibe 404 y reintenta: no pierde nada.
