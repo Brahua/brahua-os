@@ -9,7 +9,7 @@ import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/a
 import { nextCookies } from "better-auth/next-js";
 import { eq } from "drizzle-orm";
 import { headers } from "next/headers";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { cache } from "react";
 import { authSchema, authUsers } from "@/modules/core/db/auth-schema";
 import {
@@ -20,6 +20,7 @@ import {
   resolveAuthEnv,
   type AuthEnv,
 } from "./auth-env";
+import { authLogger, formatAuthLog } from "./auth-logger";
 import { getDb, type Database } from "./db";
 
 const DAY = 60 * 60 * 24;
@@ -143,6 +144,17 @@ export function createAuth(db: Database, env: AuthEnv) {
       backgroundTasks: { handler: waitUntil },
     },
     telemetry: { enabled: false },
+    // Never the default logger: it prints whole errors, and a failed session lookup's error holds
+    // the session token in its params (see auth-logger.ts).
+    logger: authLogger,
+    onAPIError: {
+      // Replaces the router's own log of an endpoint error (same cases: an unexpected error or an
+      // APIError 500; the 4xx answers are not logged), with the error's name and SQLSTATE only.
+      onError: (error) => {
+        if (error instanceof APIError && error.status !== "INTERNAL_SERVER_ERROR") return;
+        console.error(formatAuthLog("error", "endpoint_failed", [error]));
+      },
+    },
     hooks: {
       // Anything that is not "the exact owner email + a password of acceptable length" gets the
       // same 401 as a wrong password, so no response (not even Better Auth's own 400s for a
@@ -256,12 +268,30 @@ export async function verifyOwnerSession(
   requestHeaders: Headers,
   ownerEmail: string,
 ): Promise<OwnerSession | null> {
-  const session = await auth.api.getSession({
-    headers: requestHeaders,
-    query: { disableRefresh: true },
-  });
+  let session: OwnerSession | null;
+  try {
+    session = await auth.api.getSession({
+      headers: requestHeaders,
+      query: { disableRefresh: true },
+    });
+  } catch (error) {
+    unstable_rethrow(error);
+    // The query's error message carries its params (the session token): Next would log it
+    // whole for a page, so it never leaves this function. One safe line, and an error without
+    // `cause` or values.
+    console.error(formatAuthLog("error", "owner_session_failed", [error]));
+    throw new OwnerSessionError();
+  }
   if (!session || !isOwnerEmail(session.user.email, ownerEmail)) return null;
   return session;
+}
+
+/** A session lookup failed (database down, quota…). Carries no message from the query. */
+export class OwnerSessionError extends Error {
+  override name = "OwnerSessionError";
+  constructor() {
+    super("The owner session could not be read");
+  }
 }
 
 /** Owner session for the current request, or null. Memoized per render pass. */
