@@ -206,8 +206,9 @@ describe("passkey registration", () => {
     const authenticator = new SoftwareAuthenticator(RP_ID, "https://evil.example");
 
     const { response } = await registerPasskey(authenticator, session);
-    // The plugin reports a failed WebAuthn check during registration as a 500.
-    await expectError(response, 500, "FAILED_TO_VERIFY_REGISTRATION");
+    // Since better-auth 1.7.31 (#12198) the plugin catches a failed WebAuthn check and answers 400
+    // (it was a 500); an unexpected non-API error is still a 500.
+    await expectError(response, 400, "FAILED_TO_VERIFY_REGISTRATION");
     expect(await testDb.$count(authPasskeys)).toBe(0);
   });
 
@@ -216,7 +217,7 @@ describe("passkey registration", () => {
     const authenticator = new SoftwareAuthenticator("evil.example", BASE_URL);
 
     const { response } = await registerPasskey(authenticator, session);
-    await expectError(response, 500, "FAILED_TO_VERIFY_REGISTRATION");
+    await expectError(response, 400, "FAILED_TO_VERIFY_REGISTRATION");
     expect(await testDb.$count(authPasskeys)).toBe(0);
   });
 
@@ -353,7 +354,10 @@ describe("passkey sign-in", () => {
 
     const response = await signInWithPasskey(authenticator, { userVerified: false });
 
-    await expectError(response, 401, "AUTHENTICATION_FAILED");
+    // Since better-auth 1.7.31 (#12198) the verifier itself requires user verification: it throws and
+    // the plugin's catch answers 400, so our afterVerification hook is not reached on this path (it
+    // stays as a second barrier). What matters: no session.
+    await expectError(response, 400, "AUTHENTICATION_FAILED");
     expect(hasSessionCookie(response)).toBe(false);
     expect(await testDb.$count(authSessions)).toBe(0);
   });

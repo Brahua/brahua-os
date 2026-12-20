@@ -210,7 +210,8 @@ export function createAuth(db: Database, env: AuthEnv) {
         // to find the passkey on its own. The passkey is the only factor, so it must prove who
         // is holding the device (biometrics or device PIN), not just that someone is there.
         authenticatorSelection: { residentKey: "required", userVerification: "required" },
-        // The plugin verifies with requireUserVerification: false; these hooks enforce it.
+        // Since 1.7.31 the plugin itself requires user verification (from authenticatorSelection);
+        // these hooks stay as a second barrier.
         registration: {
           // Registering needs a session (the default, explicit here). The before hook above
           // also requires it to be recent (RECENT_SESSION_MAX_AGE).
