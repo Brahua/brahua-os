@@ -6,7 +6,7 @@
 
 Cada tarea termina con el gate local liviano en verde, revisión del commit local (seguridad en A1–A4), un push, un PR con los 3 checks verdes y el deploy con smoke. Un solo E2E nuevo en todo el módulo (A5).
 
-- [ ] **A1: Better Auth al día** (S; `chore/agents-a1-better-auth`)
+- [x] **A1: Better Auth al día** (S; `chore/agents-a1-better-auth`) — en producción (#190); falta la prueba del owner con passkey en el iPhone
   - Subir `better-auth` y `@better-auth/passkey` a la misma versión ≥ 1.7.31 (peer de `@better-auth/mcp` y `@better-auth/cimd`); leer el changelog desde 1.7.6 y anotar en el PR lo que afecte a hooks, passkey, `onAPIError` o el esquema.
   - Sin cambios de comportamiento ni de tablas (si la versión nueva pide columnas, se para y se consulta al owner).
   - **Aceptación:** login con contraseña y passkey igual que antes; los mismos 401 para cualquier email que no sea el del owner; ningún token en logs.
