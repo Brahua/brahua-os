@@ -1,6 +1,41 @@
 # Tareas
 
-> Sin módulo en curso. Último cerrado: **`health`** (Entreno, 2026-11-05; plan y tareas en [`archive/health-plan.md`](archive/health-plan.md) y [`archive/health-todo.md`](archive/health-todo.md)). El orden del mapa quedó completo. **Siguiente:** cargar las rutinas reales del owner y los gráficos de «Resumen» cuando exista el diseño. Planes y tareas de módulos cerrados en [`archive/`](archive/).
+> Módulo en curso: **`agents`** (spec [`SPEC-agents.md`](../SPEC-agents.md) aprobada el 2026-12-20; plan en [`plan.md`](plan.md)). Último cerrado: **`health`** (2026-11-05; [`archive/health-plan.md`](archive/health-plan.md)). Planes y tareas de módulos cerrados en [`archive/`](archive/).
+
+## Módulo `agents` (MCP, bandeja de aprobaciones y estado de agentes): en curso
+
+Cada tarea termina con el gate local liviano en verde, revisión del commit local (seguridad en A1–A4), un push, un PR con los 3 checks verdes y el deploy con smoke. Un solo E2E nuevo en todo el módulo (A5).
+
+- [ ] **A1: Better Auth al día** (S; `chore/agents-a1-better-auth`)
+  - Subir `better-auth` y `@better-auth/passkey` a la misma versión ≥ 1.7.31 (peer de `@better-auth/mcp` y `@better-auth/cimd`); leer el changelog desde 1.7.6 y anotar en el PR lo que afecte a hooks, passkey, `onAPIError` o el esquema.
+  - Sin cambios de comportamiento ni de tablas (si la versión nueva pide columnas, se para y se consulta al owner).
+  - **Aceptación:** login con contraseña y passkey igual que antes; los mismos 401 para cualquier email que no sea el del owner; ningún token en logs.
+  - **Verificación:** unitarias de auth tocadas (`tests/lib/auth-logs.test.ts`, passkey, owner); integración de auth de a un archivo; `pnpm build` local (toca `package.json`); `security-auditor`; tras el deploy, **el owner** entra con passkey en el computador y en el iPhone.
+- [ ] **A2: Autorización OAuth** (M; `feat/agents-a2-oauth`) — depende de A1
+  - `jwt()`, `mcp({ loginPage: "/login", consentPage: "/consent", resource: "https://os.brahua.com/api/mcp", scopes })` y `cimd(...)` en `src/lib/auth.ts`, antes de `nextCookies()`; registro dinámico abierto apagado.
+  - Tablas del plugin con la CLI de Better Auth → migración aditiva `0032` (Prettier sobre el snapshot); `EXPORTABLE_TABLES` sin tokens.
+  - Rutas `/.well-known/*` que pida la doc instalada; `/consent` (nombre del cliente, alcances en español, «Permitir»/«Cancelar»); `/login` vuelve al flujo OAuth tras entrar; Ajustes → Agentes con «Revocar acceso».
+  - **Aceptación:** sin sesión, el flujo manda a `/login`; con sesión de owner, `/consent` emite un código; revocar invalida el refresco; los metadatos responden sin cookie.
+  - **Verificación:** unitarias (textos de alcances, componentes de `/consent` y Ajustes); integración `tests/integration/agents-oauth.test.ts` (flujo completo con un cliente CIMD de prueba, usuario no owner rechazado, revocación); `security-auditor`; accesibilidad de `/consent`; dispatch de `update-screenshots.yml` si cambian capturas. Sin E2E nueva.
+- [ ] **A3: MCP de lectura** (M; `feat/agents-a3-mcp-read`) — depende de A2
+  - `src/modules/agents/` (`module.ts`, `lock-keys.ts` con `AGENTS_ADVISORY_SPACE = 11_000`, `scopes.ts`, `define-agent-tool.ts`, `mcp/*.ts` una herramienta por archivo); `src/app/api/mcp/route.ts` (`createMcpHandler` + `requireMcpAuth`, solo `POST`).
+  - Herramientas de lectura de la spec por los `contracts.ts` de cada módulo (agregar las lecturas que falten en su contrato); regla de ESLint: `agents` solo importa contratos y nunca `finance`.
+  - **Aceptación:** sin token 401 con `WWW-Authenticate`; sin `brahua:read` 403; `list_projects` devuelve los proyectos reales; ninguna herramienta expone finanzas.
+  - **Verificación:** unitarias por herramienta (entrada válida e inválida, alcance); prueba que recorre las herramientas registradas contra finanzas; integración `agents-mcp-read.test.ts` (token firmado de prueba); `npx @modelcontextprotocol/inspector` en local; `security-auditor`. **Checkpoint con el owner:** conectar Lab desde Claude Code en producción y responder las preguntas abiertas 1 y 3 de la spec.
+- [ ] **A4: Escritura** (M; `feat/agents-a4-write`) — depende de A3
+  - Migración `0033`: `agent_proposals`, `agent_status`, `agent_events`, `tasks.created_by_agent`; revisar `e2e/support/*` (`truncate`) por las FKs nuevas.
+  - `create_task` (bandeja, esquemas Zod de `tasks`, tope de 20 al día con el lock del cupo primero), `create_proposal`, `withdraw_proposal`, `set_status`, `list_my_proposals`; evento por cada escritura; la marca «Lab» en las filas de Tareas.
+  - **Aceptación:** la tarea 21.ª del día se rechaza con un mensaje claro; un agente no puede retirar la propuesta de otro; `idle` sale tras 30 min sin informar.
+  - **Verificación:** unitarias (cupo, estados, `idle`, textos); integración `agents-mcp-write.test.ts` (concurrencia del cupo con control positivo, propiedad de propuestas, `CHECK` crudos); `security-auditor`. Sin E2E nueva.
+- [ ] **A5: Bandeja, Hoy y avisos** (M; `feat/agents-a5-inbox`) — depende de A4
+  - `/agents` (tira de estado con LEDs, bandeja, historial, hoja con «Aprobar»/«Rechazar» y nota, `ownerAction`, «Deshacer» exacto de la decisión), navegación bajo «Más», tarjeta «N propuestas esperando» en Hoy por su contrato, fuente `agent_proposal:<id>` en `reminders`.
+  - El único E2E: `e2e/agents.spec.ts` (aprobar y rechazar con nota; la tarjeta de Hoy aparece y desaparece), entrada en `SPEC_MODULES`, `boardTest` y `@today-tasks` si aplica.
+  - **Aceptación:** una propuesta nueva genera exactamente un aviso; la decisión vuelve por `list_my_proposals`; sin propuestas, Hoy no cambia.
+  - **Verificación:** unitarias y de componentes; integración de la fuente de avisos (una sola entrega por propuesta y canal); E2E (primer run por `update-screenshots.yml`); revisar `e2e/home.spec.ts`; accesibilidad.
+- [ ] **A6: Cierre** (S; `docs/agents-close` + commit en `brahua-agents`) — depende de A5
+  - `brahua-agents`: MCP del proyecto, perfiles de Lab, Music y Alimentación usando las herramientas; se retiran `lab/tareas.md` y `music/tareas.md` cargando lo pendiente como tareas reales.
+  - Checkpoint final en producción (datos `[QA]` borrados después), retrospectiva en `CLAUDE.md`, «Cómo funciona agents» en HANDOFF, mapa en «cerrado», plan y tareas a `archive/agents-*.md`, medición de CU-hora de Neon.
+  - **Aceptación:** los criterios de éxito 1–5 de la spec, comprobados o diferidos por el owner.
 
 ## Módulo `health` (Entreno): cerrado el 2026-11-05
 
