@@ -259,7 +259,12 @@ export function createAuth(db: Database, env: AuthEnv, deps: AuthDeps = {}) {
       }),
       // OAuth authorization server for the owner's agents (SPEC-agents, A2). Consent needs a
       // session, and the session.create hook above only ever gives one to the owner.
-      jwt({ schema: { jwks: { modelName: OAUTH_MODEL_NAMES.jwks } } }),
+      jwt({
+        schema: { jwks: { modelName: OAUTH_MODEL_NAMES.jwks } },
+        // Only the agents' access tokens are JWTs; the owner's session reads are not signed
+        // (the plugin's advice with an OAuth provider, and no key work on every get-session).
+        disableSettingJwtHeader: true,
+      }),
       mcp({
         loginPage: LOGIN_PATH,
         consentPage: CONSENT_PATH,
