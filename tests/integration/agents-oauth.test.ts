@@ -43,8 +43,9 @@ const ENV = {
   NODE_ENV: "test",
 };
 
-const AGENT_HOSTS = ["agents.example"];
 const CLIENT_ID = "https://agents.example/lab/client.json";
+// The test agent, and one whose document does not answer (refused after fetching it).
+const AGENT_IDS = [CLIENT_ID, "https://agents.example/missing/client.json"];
 const REDIRECT_URI = "http://localhost:33418/callback";
 const SCOPE = "openid offline_access brahua:read brahua:tasks.create";
 
@@ -97,7 +98,7 @@ beforeEach(async () => {
   metadataTransport.mockClear();
   auth = createAuth(testDb, resolveAuthEnv(ENV), {
     fetchClientMetadataResource: metadataTransport,
-    agentClientHosts: AGENT_HOSTS,
+    agentClientIds: AGENT_IDS,
   });
   current.auth = auth;
   await upsertOwner(testDb, { email: OWNER, password: PASSWORD });
@@ -493,5 +494,14 @@ describe("/consent reads only what the provider signed", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  test("the session JWT endpoint is off; OAuth's token endpoint still answers", async () => {
+    const off = await auth.handler(new Request(`${BASE_URL}/api/auth/token`));
+    expect(off.status).toBe(404);
+    const token = await auth.handler(
+      new Request(`${BASE_URL}/api/auth/oauth2/token`, { method: "POST" }),
+    );
+    expect(token.status).not.toBe(404);
   });
 });

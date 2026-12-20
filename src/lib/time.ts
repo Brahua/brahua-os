@@ -92,6 +92,11 @@ export function formatDateKey(key: string, format: DayFormat = "long"): string {
 }
 
 /** Calendar day in Lima as YYYY-MM-DD, for `<time dateTime>` and as a day key. */
+/** 00:00 of a Lima day (YYYY-MM-DD) as an instant (Lima is UTC-5 all year: no daylight saving). */
+export function ownerDayStart(day: string): Date {
+  return new Date(`${day}T00:00:00-05:00`);
+}
+
 export function ownerDateKey(date: Date): string {
   return DATE_KEY_FORMAT.format(date);
 }

@@ -18,12 +18,13 @@ import { ownerDateKey } from "@/lib/time";
 import { goalEntries, goals } from "./db/schema";
 import { readGoal, unitOf } from "./goal-text";
 import type { GoalSourceKind } from "./goal-constants";
-import { selectVisibleGoals } from "./goals";
-import { periodOf, periodPhase } from "./pace";
+import { selectGoalItems, selectVisibleGoals, visibleGoal } from "./goals";
+import { periodLabel, periodOf, periodPhase } from "./pace";
 import { goalPath } from "./routes";
 import { revalidateWeeklyObjective } from "./revalidate";
 import { getWeeklyObjective } from "./queries";
-import { upsertWeeklyObjective } from "./weekly";
+import { selectWeeklyObjective, upsertWeeklyObjective } from "./weekly";
+import { mondayOf } from "./weekly-input";
 import {
   setWeeklyObjectiveInputSchema,
   type WeeklyObjectiveChange,
@@ -247,4 +248,67 @@ export async function setWeeklyObjectiveForWeek(
   const change = await upsertWeeklyObjective(getDb(), parsed.data);
   revalidateWeeklyObjective();
   return { ok: true, change };
+}
+
+// --- Reads for the owner's agents (SPEC-agents, A3) --------------------------------------------
+// The goals as the page reads them (habit and project goals with what their source read), with
+// the same pace sentence the owner sees, without the page's write (settling achievements). Trusts its caller (the MCP route checks the token).
+
+/** A goal as an agent reads it. */
+export type GoalForAgents = {
+  id: string;
+  title: string;
+  /** "2026" or "T4 2026". */
+  period: string;
+  status: string;
+  source: "manual" | "habit" | "project";
+  /** Habit or project name, when the goal follows one. */
+  follows: string | null;
+  area: string | null;
+  value: number | null;
+  target: number;
+  unit: string;
+  /** The pace sentence of the page (Spanish), or null when there is none. */
+  pace: string | null;
+};
+
+/** Active goals of this period (year or quarter), and the week's objective, on `today`. */
+export async function selectGoalsForAgents(
+  db: Database,
+  now: Date,
+): Promise<{ goals: GoalForAgents[]; weeklyObjective: string | null }> {
+  const today = ownerDateKey(now);
+  const [items, weekly] = await Promise.all([
+    // Read only: unlike the page it never settles an achievement (an agent's read writes nothing;
+    // `readGoal` still shows a reached target as done).
+    selectGoalItems(db, visibleGoal, now),
+    selectWeeklyObjective(db, mondayOf(today)),
+  ]);
+  const goals = items
+    .filter((goal) => goal.status !== "archived" && periodPhase(periodOf(goal), today) !== "past")
+    .map((goal): GoalForAgents => {
+      const reading = readGoal(goal, today);
+      return {
+        id: goal.id,
+        title: goal.title,
+        period: periodLabel(periodOf(goal)),
+        status: goal.status,
+        source: goal.sourceKind,
+        follows: goal.source?.name ?? null,
+        area: goal.area?.name ?? null,
+        value: reading.kind === "ok" ? reading.value : null,
+        target: goal.target,
+        unit: unitOf(goal),
+        pace: reading.line,
+      };
+    });
+  return { goals, weeklyObjective: weekly?.text ?? null };
+}
+
+/** This week's objective on `today`, or null. Trusts its caller. */
+export async function selectWeeklyObjectiveForAgents(
+  db: Database,
+  today: string,
+): Promise<string | null> {
+  return (await selectWeeklyObjective(db, mondayOf(today)))?.text ?? null;
 }

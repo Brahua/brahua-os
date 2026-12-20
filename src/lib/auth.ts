@@ -24,7 +24,7 @@ import {
   mcpResource,
   OAUTH_MODEL_NAMES,
   OAUTH_SCOPES,
-  AGENT_CLIENT_HOSTS,
+  AGENT_CLIENT_IDS,
   isAgentClientAllowed,
 } from "./agents-oauth";
 import {
@@ -114,13 +114,16 @@ export function isAcceptableOwnerSignIn(
 export type AuthDeps = {
   /** Fetches an agent's Client ID Metadata Document: SSRF-safe, no redirects (cimd/node). */
   fetchClientMetadataResource?: typeof nodeMetadataTransport;
-  /** Hosts allowed to identify agents (AGENT_CLIENT_HOSTS); tests use their own. */
-  agentClientHosts?: readonly string[];
+  /** The client_ids allowed to connect (AGENT_CLIENT_IDS); tests use their own. */
+  agentClientIds?: readonly string[];
 };
 
 export function createAuth(db: Database, env: AuthEnv, deps: AuthDeps = {}) {
   return betterAuth({
     appName: "brahua-os",
+    // The jwt plugin's session JWT endpoint: nothing uses it, and it signs with the agents' keys
+    // (security review of A3, L1). OAuth's own `/oauth2/token` is a different path.
+    disabledPaths: ["/token"],
     baseURL: env.baseURL,
     secret: env.secret,
     trustedOrigins: env.trustedOrigins,
@@ -289,7 +292,7 @@ export function createAuth(db: Database, env: AuthEnv, deps: AuthDeps = {}) {
         metadataProfile: "mcp-2026-07-28",
         // Checked before anything is fetched or stored (security review of A2, M1).
         isMetadataDocumentUrlAllowed: (clientIdUrl) =>
-          isAgentClientAllowed(clientIdUrl, deps.agentClientHosts ?? AGENT_CLIENT_HOSTS),
+          isAgentClientAllowed(clientIdUrl, deps.agentClientIds ?? AGENT_CLIENT_IDS),
       }),
       // nextCookies must stay the last plugin (lets Server Actions set auth cookies).
       nextCookies(),

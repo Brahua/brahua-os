@@ -41,20 +41,17 @@ export const OAUTH_MODEL_NAMES = {
   oauthClientAssertion: "auth_oauth_client_assertions",
 } as const;
 
-/**
- * Hosts whose Client ID Metadata Documents may connect (security review of A2, M1). Without a
- * list, anyone could make the server fetch any public URL and store a client row for it, before
- * any sign-in. Empty until A3 confirms the host Claude Code publishes its document on (open
- * question 3 of SPEC-agents): until then no agent can connect, which A2 does not need.
- */
-export const AGENT_CLIENT_HOSTS: readonly string[] = [];
+/** Claude Code's Client ID Metadata Document (its OAuth client_id; client_name «Claude Code»). */
+export const CLAUDE_CODE_CLIENT_ID = "https://claude.ai/oauth/claude-code-client-metadata";
 
-/** Whether an agent's HTTPS client_id is on an allowed host (exact host match, no subdomains). */
-export function isAgentClientAllowed(clientIdUrl: string, hosts: readonly string[]): boolean {
-  try {
-    const url = new URL(clientIdUrl);
-    return url.protocol === "https:" && hosts.includes(url.hostname.toLowerCase());
-  } catch {
-    return false;
-  }
+/**
+ * The exact client_ids (CIMD URLs) that may connect (security review of A2, M1). Without a list,
+ * anyone could make the server fetch any public URL and store a client row for it before any
+ * sign-in. A3 found Claude Code's document (SPEC-agents, open question 3): only that one.
+ */
+export const AGENT_CLIENT_IDS: readonly string[] = [CLAUDE_CODE_CLIENT_ID];
+
+/** Whether an agent's client_id is one of `allowed`, exactly (https only). */
+export function isAgentClientAllowed(clientIdUrl: string, allowed: readonly string[]): boolean {
+  return clientIdUrl.startsWith("https://") && allowed.includes(clientIdUrl);
 }

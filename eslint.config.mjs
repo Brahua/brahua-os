@@ -754,6 +754,37 @@ const moduleBoundaries = [
       "no-restricted-imports": ["error", { patterns: [NOTES_IMPORT] }],
     },
   },
+  {
+    // `agents` (SPEC-agents, A3) reads the other modules only through their contracts, and never
+    // `finance` (not even its contract): no agent sees money. `core` is shared infrastructure.
+    files: ["src/modules/agents/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              // Any path that names a `finance` segment, however it is spelled (alias, relative,
+              // `..` tricks), so a relative import cannot slip past the alias rule.
+              regex: "(^|/)finance(/|$)",
+              message: "Ningún agente lee finanzas (SPEC-agents «Límites»).",
+            },
+            {
+              // Leaving `agents` by a relative path would dodge the contracts rule below.
+              regex: "^(\\.\\./){2,}",
+              message: "`agents` importa otros módulos por `@/modules/<módulo>/contracts`.",
+            },
+            {
+              // A regex: in gitignore-style groups a folder left out can't let its contracts back in.
+              // Any other module's barrel or file except `<module>/contracts`; `core` is free.
+              regex: "^@/modules/(?!core(/|$)|agents(/|$))[^/]+(/(?!contracts$).*)?$",
+              message: "`agents` lee otros módulos solo por su contrato (`contracts`).",
+            },
+          ],
+        },
+      ],
+    },
+  },
 ];
 
 const eslintConfig = defineConfig([

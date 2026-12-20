@@ -20,7 +20,7 @@ Que mis **agentes de IA** (los de `brahua-agents`: Lab, Music, Alimentación…)
 3. Lab crea la tarea «Escribir la spec del MCP». Aparece en la **bandeja de entrada** de Tareas con la marca «Lab», y «Deshacer» funciona igual que siempre.
 4. Lab propone «Pausar pet-care: se solapa con Paw Tracker». Me llega «Lab dejó una propuesta: Pausar pet-care» por mi canal de avisos, Hoy muestra «1 propuesta esperando» y en `/agents` leo el contexto, las opciones y la recomendación. Toco **Aprobar** con una nota. La próxima vez que Lab trabaja, lee mi respuesta.
 5. En `/agents` veo a Lab «Trabajando · revisión semanal», a Music «Libre · hace 3 días» y el historial de lo que cada uno hizo.
-6. En Ajustes → Agentes veo qué agentes tienen acceso y desde cuándo. Revoco a Music: su siguiente llamada falla y tiene que volver a pedir permiso.
+6. En Ajustes → Agentes veo qué agentes tienen acceso y desde cuándo. Revoco a Music: en ≤ 1 h (lo que dura su token de acceso) sus llamadas fallan y tiene que volver a pedir permiso.
 7. Un agente sin sesión, o con un token de otra app, recibe un 401 y no ve nada.
 
 ## Decisiones

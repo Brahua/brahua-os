@@ -5,7 +5,7 @@
 import "server-only";
 import { eq } from "drizzle-orm";
 import { requireOwner } from "@/lib/auth";
-import { getDb } from "@/lib/db";
+import { getDb, type Database } from "@/lib/db";
 import { learningTracks } from "./db/schema";
 import { addDays, limaDayStart, mondayOf, weekBounds } from "./pace";
 import { selectRunningSession, selectStudyMinutes, selectTrackMinutes } from "./sessions";
@@ -60,4 +60,43 @@ export async function getLearningWeekReview(weekStart: string): Promise<Learning
     to: limaDayStart(addDays(monday, 7)),
   });
   return { minutes };
+}
+
+// --- Reads for the owner's agents (SPEC-agents, A3) --------------------------------------------
+// Trusts its caller (the MCP route checks the agent's token).
+
+/** A course or path as an agent reads it. */
+export type TrackForAgents = {
+  id: string;
+  title: string;
+  kind: string;
+  status: string;
+  projectId: string | null;
+  steps: { done: number; total: number };
+  nextSteps: string[];
+  minutesThisWeek: number;
+  weeklyTargetMinutes: number | null;
+  targetDate: string | null;
+  finishedAt: string | null;
+};
+
+/** Every live track with its progress and this week's study minutes. */
+export async function selectTracksForAgents(db: Database, now: Date): Promise<TrackForAgents[]> {
+  const [tracks, minutes] = await Promise.all([
+    selectTrackItems(db),
+    selectTrackMinutes(db, weekBounds(now)),
+  ]);
+  return tracks.map((track) => ({
+    id: track.id,
+    title: track.title,
+    kind: track.kind,
+    status: track.status,
+    projectId: track.projectId,
+    steps: track.steps,
+    nextSteps: track.upcoming.map((step) => step.title),
+    minutesThisWeek: minutes[track.id]?.week ?? 0,
+    weeklyTargetMinutes: track.weeklyTargetMinutes,
+    targetDate: track.targetDate,
+    finishedAt: track.finishedAt,
+  }));
 }
