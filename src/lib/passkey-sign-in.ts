@@ -5,10 +5,12 @@
 import { startAuthentication, WebAuthnError } from "@simplewebauthn/browser";
 import type { PublicKeyCredentialRequestOptionsJSON } from "@simplewebauthn/browser";
 import { authClient } from "./auth-client";
+import { oauthContinueUrl } from "./oauth-continue";
 import type { PasskeyError } from "./passkey-messages";
 
 export type PasskeySignInResult =
-  | { outcome: "signed-in" }
+  /** `continueTo`: where an agent's OAuth flow goes next (consent), if this sign-in is part of one. */
+  | { outcome: "signed-in"; continueTo: string | null }
   /** A newer attempt started (or the page went away): ignore this one entirely. */
   | { outcome: "stale" }
   | { outcome: "failed"; error: NonNullable<PasskeyError> };
@@ -73,7 +75,9 @@ export async function signInWithPasskey({
       throw: false,
     });
     // A verified passkey means a session cookie was set: signed in, even if outdated.
-    return verified.error ? failed(verified.error as FetchError) : { outcome: "signed-in" };
+    return verified.error
+      ? failed(verified.error as FetchError)
+      : { outcome: "signed-in", continueTo: oauthContinueUrl(verified.data) };
   } catch {
     return failed({ code: "NETWORK_ERROR" });
   }

@@ -1,10 +1,11 @@
-import { Bell } from "lucide-react";
+import { Bell, Bot } from "lucide-react";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { Icon, ListRow, SectionLabel } from "@/design-system";
 import { requireOwner } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { areShortcutsEnabled, SHORTCUTS_COOKIE } from "@/modules/core/nav-preferences";
+import { AGENTS_SETTINGS_COPY } from "@/modules/agents/agents-copy";
 import { listPasskeys } from "@/modules/core/passkeys";
 import { PasskeySection } from "./_components/passkey-section";
 import { ShortcutsSwitch } from "./_components/shortcuts-switch";
@@ -31,7 +32,7 @@ function SettingsSection({
   );
 }
 
-/** Ajustes: theme, keyboard shortcuts, reminders, passkeys and session. Preferences are per device. */
+/** Ajustes: theme, keyboard shortcuts, reminders, agents, passkeys and session. Preferences are per device. */
 export default async function SettingsPage() {
   const session = await requireOwner();
   const [passkeys, cookieStore] = await Promise.all([
@@ -62,6 +63,17 @@ export default async function SettingsPage() {
             leading={<Icon icon={Bell} size="md" />}
             title="Telegram y avisos del día"
             subtitle="Conecta el bot y elige qué recibir"
+          />
+        </div>
+      </SettingsSection>
+
+      <SettingsSection id="settings-agents" title={AGENTS_SETTINGS_COPY.title}>
+        <div className="bo-list">
+          <ListRow
+            href="/settings/agents"
+            leading={<Icon icon={Bot} size="md" />}
+            title={AGENTS_SETTINGS_COPY.link}
+            subtitle={AGENTS_SETTINGS_COPY.linkSubtitle}
           />
         </div>
       </SettingsSection>

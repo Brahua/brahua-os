@@ -10,6 +10,7 @@ import {
   PASSKEY_UNSUPPORTED_MESSAGE,
   passkeySignInErrorMessage,
 } from "@/lib/passkey-messages";
+import { oauthContinueUrl } from "@/lib/oauth-continue";
 import type { PasskeySignInResult } from "@/lib/passkey-sign-in";
 import { usePasskeySupport } from "@/lib/passkey-support";
 import {
@@ -51,10 +52,18 @@ export function LoginForm() {
   // Every passkey attempt (autofill or button) gets a number; only the latest one may act.
   const attempt = useRef(0);
 
-  const goToApp = useCallback(() => {
-    router.replace("/");
-    router.refresh();
-  }, [router]);
+  /** Into the app, or onward in an agent's OAuth flow (consent page or the agent's callback). */
+  const goToApp = useCallback(
+    (continueTo: string | null = null) => {
+      if (continueTo) {
+        window.location.assign(continueTo);
+        return;
+      }
+      router.replace("/");
+      router.refresh();
+    },
+    [router],
+  );
 
   const beginAttempt = useCallback(() => {
     const id = ++attempt.current;
@@ -88,7 +97,7 @@ export function LoginForm() {
         });
       })().then((result) => {
         if (result.outcome === "stale" || !isCurrent()) return;
-        if (result.outcome === "signed-in") return goToApp();
+        if (result.outcome === "signed-in") return goToApp(result.continueTo);
         setPending(null);
         if (isPasskeySignInRejection(result.error)) {
           setFormError({ message: PASSKEY_SIGN_IN_FAILED_MESSAGE, source: "passkey" });
@@ -132,18 +141,22 @@ export function LoginForm() {
 
     setPending("password");
     let signedIn = false;
+    let continueTo: string | null = null;
     try {
       const authClient = await loadAuthClient();
-      const { error } = await authClient.signIn.email({ email, password, rememberMe: true });
+      const { data, error } = await authClient.signIn.email({ email, password, rememberMe: true });
       if (error) showFormError(signInErrorMessage(error));
-      else signedIn = true;
+      else {
+        signedIn = true;
+        continueTo = oauthContinueUrl(data);
+      }
     } catch {
       // Network failure or an unexpected response: never leave the form stuck.
       showFormError(GENERIC_MESSAGE);
     } finally {
       if (!signedIn) setPending(null);
     }
-    if (signedIn) goToApp();
+    if (signedIn) goToApp(continueTo);
   }
 
   async function onPasskey() {
@@ -164,7 +177,7 @@ export function LoginForm() {
       (): PasskeySignInResult => ({ outcome: "failed", error: { code: "NETWORK_ERROR" } }),
     );
     if (result.outcome === "stale" || !isCurrent()) return;
-    if (result.outcome === "signed-in") return goToApp();
+    if (result.outcome === "signed-in") return goToApp(result.continueTo);
 
     setPending(null);
     // Closing the prompt is not an error: nothing is announced.

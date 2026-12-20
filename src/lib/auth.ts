@@ -1,17 +1,30 @@
 // Better Auth configuration (SPEC-core: "Autenticación y seguridad") and the owner guard.
 // Single user: only OWNER_EMAIL can sign in; sign-up is disabled and the owner is created
 // with `pnpm auth:owner`.
+import { cimd } from "@better-auth/cimd";
+import { fetchClientMetadataResource as nodeMetadataTransport } from "@better-auth/cimd/node";
+import { mcp } from "@better-auth/mcp";
 import { passkey, PASSKEY_ERROR_CODES } from "@better-auth/passkey";
 import { waitUntil } from "@vercel/functions";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
+import { jwt } from "better-auth/plugins";
 import { eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { redirect, unstable_rethrow } from "next/navigation";
 import { cache } from "react";
+import { authOauthSchema } from "@/modules/core/db/auth-oauth-schema";
 import { authSchema, authUsers } from "@/modules/core/db/auth-schema";
+import {
+  AGENT_ACCESS_TOKEN_TTL,
+  AGENT_REFRESH_TOKEN_TTL,
+  CONSENT_PATH,
+  mcpResource,
+  OAUTH_MODEL_NAMES,
+  OAUTH_SCOPES,
+} from "./agents-oauth";
 import {
   isOwnerEmail,
   MAX_PASSWORD_LENGTH,
@@ -95,13 +108,22 @@ export function isAcceptableOwnerSignIn(
   );
 }
 
-export function createAuth(db: Database, env: AuthEnv) {
+/** Swappable network edges, for tests (the CIMD metadata fetch must never hit the network there). */
+export type AuthDeps = {
+  /** Fetches an agent's Client ID Metadata Document: SSRF-safe, no redirects (cimd/node). */
+  fetchClientMetadataResource?: typeof nodeMetadataTransport;
+};
+
+export function createAuth(db: Database, env: AuthEnv, deps: AuthDeps = {}) {
   return betterAuth({
     appName: "brahua-os",
     baseURL: env.baseURL,
     secret: env.secret,
     trustedOrigins: env.trustedOrigins,
-    database: drizzleAdapter(db, { provider: "pg", schema: authSchema }),
+    database: drizzleAdapter(db, {
+      provider: "pg",
+      schema: { ...authSchema, ...authOauthSchema },
+    }),
     emailAndPassword: {
       enabled: true,
       disableSignUp: true,
@@ -230,6 +252,32 @@ export function createAuth(db: Database, env: AuthEnv) {
           },
         },
         schema: { passkey: { modelName: "auth_passkeys" } },
+      }),
+      // OAuth authorization server for the owner's agents (SPEC-agents, A2). Consent needs a
+      // session, and the session.create hook above only ever gives one to the owner.
+      jwt({ schema: { jwks: { modelName: OAUTH_MODEL_NAMES.jwks } } }),
+      mcp({
+        loginPage: LOGIN_PATH,
+        consentPage: CONSENT_PATH,
+        resource: mcpResource(env.baseURL),
+        scopes: [...OAUTH_SCOPES],
+        accessTokenExpiresIn: AGENT_ACCESS_TOKEN_TTL,
+        refreshTokenExpiresIn: AGENT_REFRESH_TOKEN_TTL,
+        schema: {
+          oauthClient: { modelName: OAUTH_MODEL_NAMES.oauthClient },
+          oauthResource: { modelName: OAUTH_MODEL_NAMES.oauthResource },
+          oauthClientResource: { modelName: OAUTH_MODEL_NAMES.oauthClientResource },
+          oauthRefreshToken: { modelName: OAUTH_MODEL_NAMES.oauthRefreshToken },
+          oauthAccessToken: { modelName: OAUTH_MODEL_NAMES.oauthAccessToken },
+          oauthConsent: { modelName: OAUTH_MODEL_NAMES.oauthConsent },
+          oauthClientAssertion: { modelName: OAUTH_MODEL_NAMES.oauthClientAssertion },
+        },
+      }),
+      // Agents identify themselves with an HTTPS client_id (Client ID Metadata Document), as
+      // Claude Code does; Dynamic Client Registration stays off (the plugin's default).
+      cimd({
+        fetchClientMetadataResource: deps.fetchClientMetadataResource ?? nodeMetadataTransport,
+        metadataProfile: "mcp-2026-07-28",
       }),
       // nextCookies must stay the last plugin (lets Server Actions set auth cookies).
       nextCookies(),

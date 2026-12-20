@@ -63,12 +63,21 @@ export const EXCLUDED_TABLES: readonly string[] = [
   "auth_verifications",
   "auth_passkeys",
   "auth_rate_limits",
+  // OAuth server for the agents (SPEC-agents): signing keys, client records and tokens.
+  "auth_jwks",
+  "auth_oauth_clients",
+  "auth_oauth_resources",
+  "auth_oauth_client_resources",
+  "auth_oauth_refresh_tokens",
+  "auth_oauth_access_tokens",
+  "auth_oauth_consents",
+  "auth_oauth_client_assertions",
   ...REMINDERS_EXCLUDED_TABLES,
 ];
 
 const NOTE =
   "Exportación de datos de brahua-os. No incluye tablas de autenticación (usuario, sesiones, " +
-  "cuentas con hashes de contraseña, passkeys, límites de intentos ni verificaciones) ni los " +
+  "cuentas con hashes de contraseña, passkeys, límites de intentos, verificaciones ni el acceso OAuth de los agentes) ni los " +
   "códigos de vinculación de Telegram ni las suscripciones de push (llevan secretos). " +
   "Contiene datos personales: guárdalo en un lugar privado.";
 
