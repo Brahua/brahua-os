@@ -30,6 +30,18 @@ beforeEach(() => {
 const current = () => true;
 
 describe("signInWithPasskey", () => {
+  test("passes on where an agent's OAuth flow continues after the verified sign-in", async () => {
+    $fetch.mockResolvedValueOnce({ data: OPTIONS, error: null } as never).mockResolvedValueOnce({
+      data: { redirect: true, url: "/consent?sig=s" },
+      error: null,
+    } as never);
+    start.mockResolvedValue(CREDENTIAL as never);
+
+    const result = await signInWithPasskey({ autofill: false, isCurrent: current });
+
+    expect(result).toEqual({ outcome: "signed-in", continueTo: "/consent?sig=s" });
+  });
+
   test("asks the browser for a user-verified assertion and posts it without extensions", async () => {
     $fetch
       .mockResolvedValueOnce({ data: OPTIONS, error: null } as never)
@@ -39,7 +51,7 @@ describe("signInWithPasskey", () => {
 
     const result = await signInWithPasskey({ autofill: true, isCurrent: current, onVerifying });
 
-    expect(result).toEqual({ outcome: "signed-in" });
+    expect(result).toEqual({ outcome: "signed-in", continueTo: null });
     expect(start).toHaveBeenCalledWith({
       optionsJSON: { ...OPTIONS, userVerification: "required" },
       useBrowserAutofill: true,

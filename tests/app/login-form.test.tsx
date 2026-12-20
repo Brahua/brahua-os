@@ -34,7 +34,7 @@ const signIn = vi.mocked(authClient.signIn.email);
 const passkeyCeremony = vi.mocked(signInWithPasskey);
 const autofillSupported = vi.mocked(browserSupportsWebAuthnAutofill);
 
-const SIGNED_IN: PasskeySignInResult = { outcome: "signed-in" };
+const SIGNED_IN: PasskeySignInResult = { outcome: "signed-in", continueTo: null };
 const failed = (status: number | undefined, code?: string): PasskeySignInResult => ({
   outcome: "failed",
   error: { status, code },
@@ -189,6 +189,26 @@ describe("LoginForm", () => {
 
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
   });
+
+  test("when an agent is connecting (OAuth), continues to the consent page instead of the app", async () => {
+    const assign = vi.fn();
+    vi.stubGlobal("location", { ...window.location, assign });
+    try {
+      signIn.mockResolvedValue({
+        data: { redirect: true, url: "/consent?client_id=lab&sig=s" },
+        error: null,
+      } as never);
+      const user = userEvent.setup();
+      render(<LoginForm />);
+
+      await fillAndSubmit(user);
+
+      await waitFor(() => expect(assign).toHaveBeenCalledWith("/consent?client_id=lab&sig=s"));
+      expect(router.replace).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });
 
 describe("LoginForm with a passkey", () => {
@@ -212,6 +232,23 @@ describe("LoginForm with a passkey", () => {
 
     expect(passkeyCeremony).toHaveBeenCalledWith(expect.objectContaining({ autofill: false }));
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+  });
+
+  test("with a passkey during an agent's OAuth flow, continues to where the server said", async () => {
+    const assign = vi.fn();
+    vi.stubGlobal("location", { ...window.location, assign });
+    try {
+      passkeyCeremony.mockResolvedValue({ outcome: "signed-in", continueTo: "/consent?sig=s" });
+      const user = userEvent.setup();
+      render(<LoginForm />);
+
+      await user.click(passkeyButton());
+
+      await waitFor(() => expect(assign).toHaveBeenCalledWith("/consent?sig=s"));
+      expect(router.replace).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   test("while the prompt is open the button keeps the focus and ignores presses", async () => {
