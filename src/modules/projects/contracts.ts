@@ -33,7 +33,10 @@ import { lifeAreas } from "@/modules/core/db/schema";
 import { projectDependencies, projectMilestones, projects } from "./db/schema";
 import type { ProjectStatus } from "./project-constants";
 import { milestoneState } from "./milestone-state";
+import { selectMilestones } from "./milestones";
 import { milestoneProgress } from "./progress";
+import { selectProjectLinks } from "./project-links";
+import { selectProjectDetailById, selectProjects } from "./projects";
 import { NON_BLOCKING_STATUSES, type ActiveBlocker } from "./dependency-input";
 import {
   createProgressRegistry,
@@ -473,4 +476,100 @@ export async function getProjectsWeekReview(
 ): Promise<ProjectsWeekReview> {
   await requireOwner();
   return selectProjectsWeekReview(getDb(), weekStart);
+}
+
+export { PROJECT_STATUSES } from "./project-constants";
+
+// --- Reads for the owner's agents (SPEC-agents, A3) --------------------------------------------
+// Compact, JSON-safe shapes for the MCP read tools. They trust their caller (the MCP route checks
+// the agent's token). Progress registers its sources itself (selectProjectsProgress).
+
+/** A project as an agent reads it in a list. */
+export type ProjectForAgents = {
+  id: string;
+  name: string;
+  objective: string | null;
+  status: ProjectStatus;
+  priority: string;
+  area: string;
+  /** YYYY-MM-DD in Lima, or null. */
+  startDate: string | null;
+  dueDate: string | null;
+  completedAt: string | null;
+  /** Whole percent, the same figure as the list. */
+  progress: number;
+};
+
+/** Live projects (optionally of some statuses) with their progress, in the list's order. */
+export async function selectProjectsForAgents(
+  db: Database,
+  { statuses }: { statuses?: readonly ProjectStatus[] } = {},
+): Promise<ProjectForAgents[]> {
+  const rows = (await selectProjects(db)).filter(
+    (project) => !statuses || statuses.includes(project.status),
+  );
+  const progress = await selectProjectsProgress(
+    db,
+    rows.map((row) => row.id),
+  );
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    objective: row.objective,
+    status: row.status,
+    priority: row.priority,
+    area: row.area.name,
+    startDate: row.startDate,
+    dueDate: row.dueDate,
+    completedAt: row.completedAt?.toISOString() ?? null,
+    progress: progress.get(row.id)?.percent ?? 0,
+  }));
+}
+
+/** One project as an agent reads it: the list fields plus its notes, milestones and links. */
+export type ProjectDetailForAgents = ProjectForAgents & {
+  notes: string | null;
+  milestones: {
+    id: string;
+    title: string;
+    dueDate: string | null;
+    done: boolean;
+    tasks: { done: number; total: number };
+  }[];
+  links: { url: string; label: string | null }[];
+};
+
+/** The live project `id` (a uuid, checked by the caller), or null. */
+export async function selectProjectForAgents(
+  db: Database,
+  id: string,
+): Promise<ProjectDetailForAgents | null> {
+  const detail = await selectProjectDetailById(db, id);
+  if (!detail) return null;
+  const [progress, milestones, links] = await Promise.all([
+    selectProjectsProgress(db, [id]),
+    selectMilestones(db, id),
+    selectProjectLinks(db, id),
+  ]);
+  return {
+    id: detail.id,
+    name: detail.name,
+    objective: detail.objective,
+    status: detail.status,
+    priority: detail.priority,
+    area: detail.area.name,
+    startDate: detail.startDate,
+    dueDate: detail.dueDate,
+    completedAt: detail.completedAt?.toISOString() ?? null,
+    progress: progress.get(id)?.percent ?? 0,
+    notes: detail.notes,
+    milestones: milestones.map((milestone) => ({
+      id: milestone.id,
+      title: milestone.title,
+      dueDate: milestone.dueDate,
+      done: milestone.doneAt !== null,
+      tasks: milestone.tasks,
+    })),
+    links: links.map(({ url, label }) => ({ url, label })),
+  };
 }

@@ -2,11 +2,12 @@
 // `weekly-review` may import it (eslint.config.mjs; `today` also reaches the routes and the
 // «Entreno» card, `components/training-today`). Server only: every read checks the owner.
 import "server-only";
-import { and, gte, isNotNull, isNull, lt } from "drizzle-orm";
+import { and, desc, eq, gte, isNotNull, isNull, lt } from "drizzle-orm";
 import { requireOwner } from "@/lib/auth";
-import { getDb } from "@/lib/db";
+import { getDb, type Database } from "@/lib/db";
+import { ownerDateKey } from "@/lib/time";
 import { selectCheckHabitOpenToday } from "@/modules/habits/contracts";
-import { healthSessions } from "./db/schema";
+import { healthRoutines, healthSessions } from "./db/schema";
 import { selectNewRecordCounts } from "./records-data";
 import { selectOpenSession, selectRotationRoutines } from "./sessions";
 import { selectSettingsRow } from "./settings";
@@ -70,4 +71,67 @@ export async function getHealthWeekReview(weekStart: string): Promise<HealthWeek
   let records = 0;
   for (const count of counts.values()) records += count;
   return { sessions: rows.length, records };
+}
+
+// --- Reads for the owner's agents (SPEC-agents, A3) --------------------------------------------
+// Trusts its caller (the MCP route checks the agent's token). Session notes stay out.
+
+export type HealthSummaryForAgents = {
+  /** Finished sessions since `since` (an ISO instant), the newest first. */
+  since: string;
+  sessions: { day: string; routine: string | null; minutes: number; newRecords: number }[];
+  /** Sessions per Lima week (its Monday), the newest first. */
+  perWeek: { weekStart: string; sessions: number }[];
+};
+
+const WEEKS_FOR_AGENTS = 4;
+
+/** The finished, live sessions of the last 4 weeks, as of `now`. */
+export async function selectHealthSummaryForAgents(
+  db: Database,
+  now: Date,
+): Promise<HealthSummaryForAgents> {
+  const since = new Date(now.getTime() - WEEKS_FOR_AGENTS * 7 * 24 * 3600 * 1000);
+  const rows = await db
+    .select({
+      id: healthSessions.id,
+      startedAt: healthSessions.startedAt,
+      endedAt: healthSessions.endedAt,
+      routine: healthRoutines.name,
+    })
+    .from(healthSessions)
+    .leftJoin(healthRoutines, eq(healthRoutines.id, healthSessions.routineId))
+    .where(
+      and(
+        isNull(healthSessions.deletedAt),
+        isNotNull(healthSessions.endedAt),
+        gte(healthSessions.startedAt, since),
+      ),
+    )
+    .orderBy(desc(healthSessions.startedAt));
+  const records = await selectNewRecordCounts(
+    db,
+    rows.map((row) => row.id),
+  );
+  const perWeek = new Map<string, number>();
+  const sessions = rows.map((row) => {
+    const day = ownerDateKey(row.startedAt);
+    const bounds = limaWeekBounds(day);
+    // The Monday of that Lima week (`from` is its 00:00 in Lima, 05:00 UTC).
+    const weekStart = bounds ? bounds.from.toISOString().slice(0, 10) : day;
+    perWeek.set(weekStart, (perWeek.get(weekStart) ?? 0) + 1);
+    return {
+      day,
+      routine: row.routine,
+      minutes: row.endedAt
+        ? Math.max(0, Math.round((row.endedAt.getTime() - row.startedAt.getTime()) / 60_000))
+        : 0,
+      newRecords: records.get(row.id) ?? 0,
+    };
+  });
+  return {
+    since: since.toISOString(),
+    sessions,
+    perWeek: [...perWeek].map(([weekStart, count]) => ({ weekStart, sessions: count })),
+  };
 }

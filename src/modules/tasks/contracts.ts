@@ -22,7 +22,7 @@
 //
 // (The progress source for `projects` lives in progress-source.ts, T5.)
 import "server-only";
-import { and, count, eq, isNotNull, isNull, lte, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, isNotNull, isNull, lte, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { requireOwner } from "@/lib/auth";
@@ -33,7 +33,7 @@ import { projects } from "@/modules/projects/db/schema";
 import { isClosed } from "@/modules/projects/project-close";
 import { tasks } from "./db/schema";
 import { revalidateTaskLists } from "./revalidate";
-import { visibleTask } from "./tasks";
+import { selectItems, toItem, visibleTask } from "./tasks";
 import { normalizeDueTime } from "./task-time";
 import { limaToday } from "./task-views";
 import { buildTasksTodaySummary, type TaskTodayItem } from "./today-summary";
@@ -55,6 +55,7 @@ export {
   createTaskWithTags,
   deleteModuleTask,
   getTasksByTag,
+  selectTasksByTag,
   reopenModuleTask,
   restoreModuleTask,
 } from "./module-tasks";
@@ -266,4 +267,84 @@ export async function undoMoveTasks(undo: readonly TaskUndo[]): Promise<UndoMove
   const result = await undoMoveTasksWith(getDb(), undo);
   revalidateTaskLists();
   return result;
+}
+
+// --- Reads for the owner's agents (SPEC-agents, A3) --------------------------------------------
+// Compact, JSON-safe tasks for the MCP `list_tasks` and `get_project` tools. They trust their
+// caller (the MCP route checks the agent's token) and only read visible tasks.
+
+/** A task as an agent reads it. */
+export type TaskForAgents = {
+  id: string;
+  title: string;
+  priority: string;
+  /** YYYY-MM-DD and HH:MM in Lima, or null. */
+  dueDate: string | null;
+  dueTime: string | null;
+  done: boolean;
+  doneAt: string | null;
+  createdAt: string;
+  /** In the inbox: neither an area nor a project. */
+  inbox: boolean;
+  area: string | null;
+  project: { id: string; name: string } | null;
+  milestoneId: string | null;
+  isNextAction: boolean;
+  recurring: boolean;
+  tags: string[];
+};
+
+export type TasksForAgentsFilter = {
+  /** Only the inbox (pending, no area, no project). */
+  inbox?: boolean;
+  projectId?: string;
+  /** Pending tasks due on or before this day (YYYY-MM-DD). */
+  dueBefore?: string;
+  /** Tasks done on or after this instant. */
+  doneSince?: Date;
+  /** Include done tasks (otherwise only pending ones, unless doneSince asks for done ones). */
+  includeDone?: boolean;
+  limit: number;
+  offset: number;
+};
+
+/** One page of tasks, newest first, and whether there are more after it. */
+export async function selectTasksForAgents(
+  db: Database,
+  filter: TasksForAgentsFilter,
+): Promise<{ tasks: TaskForAgents[]; hasMore: boolean }> {
+  const conditions: (SQL | undefined)[] = [visibleTask];
+  if (filter.doneSince) conditions.push(gte(tasks.doneAt, filter.doneSince));
+  else if (!filter.includeDone) conditions.push(isNull(tasks.doneAt));
+  if (filter.inbox) conditions.push(isNull(tasks.lifeAreaId), isNull(tasks.projectId));
+  if (filter.projectId) conditions.push(eq(tasks.projectId, filter.projectId));
+  if (filter.dueBefore) conditions.push(lte(tasks.dueDate, filter.dueBefore));
+  const rows = await selectItems(db, and(...conditions))
+    .orderBy(desc(tasks.createdAt), desc(tasks.id))
+    .limit(filter.limit + 1)
+    .offset(filter.offset);
+  return {
+    tasks: rows.slice(0, filter.limit).map((row) => toTaskForAgents(toItem(row))),
+    hasMore: rows.length > filter.limit,
+  };
+}
+
+function toTaskForAgents(item: ReturnType<typeof toItem>): TaskForAgents {
+  return {
+    id: item.id,
+    title: item.title,
+    priority: item.priority,
+    dueDate: item.dueDate,
+    dueTime: item.dueTime,
+    done: item.doneAt !== null,
+    doneAt: item.doneAt?.toISOString() ?? null,
+    createdAt: item.createdAt.toISOString(),
+    inbox: item.lifeAreaId === null && item.projectId === null,
+    area: item.area?.name ?? null,
+    project: item.project ? { id: item.project.id, name: item.project.name } : null,
+    milestoneId: item.milestoneId,
+    isNextAction: item.isNextAction,
+    recurring: item.recurrence !== null,
+    tags: item.tags.map((tag) => tag.name),
+  };
 }

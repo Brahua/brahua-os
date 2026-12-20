@@ -1,12 +1,15 @@
 // What `notes` offers the rest of the app (SPEC-notes "Contratos"). Only the composition roots in
 // src/lib read it (eslint.config.mjs: no module imports `notes`). Server only.
 import "server-only";
+import { describeError } from "@/lib/describe-error";
 import { requireOwner } from "@/lib/auth";
 import { getDb, type Database } from "@/lib/db";
 import type { NoteLinkType } from "@/lib/markdown/note-links";
 import { ownerDateKey } from "@/lib/time";
 import { selectLinkingNotes, type LinkingNote } from "./links";
 import { selectDayHasText } from "./notes";
+import { searchWords } from "./search";
+import { selectNoteSearch } from "./search-data";
 
 export type { LinkingNote } from "./links";
 
@@ -69,4 +72,48 @@ export type NoteLinkGroup = {
 export async function getNoteMentions(type: NoteLinkType, id: string): Promise<LinkingNote[]> {
   await requireOwner();
   return selectLinkingNotes(getDb(), type, id, ownerDateKey(new Date()));
+}
+
+// --- Reads for the owner's agents (SPEC-agents, A3) --------------------------------------------
+// The app's search (same words, same index), with the fragment as plain text. Trusts its caller.
+
+/** A note found by a search, as an agent reads it. */
+export type NoteForAgents = {
+  id: string;
+  kind: string;
+  /** YYYY-MM-DD of a daily note, else null. */
+  day: string | null;
+  title: string | null;
+  /** The body's best fragment, plain («…» where it is cut). */
+  excerpt: string;
+  area: string | null;
+  editedOn: string;
+};
+
+/** At most `limit` notes matching `text` (fewer than 2 characters is no query). */
+export async function searchNotesForAgents(
+  db: Database,
+  { text, limit }: { text: string; limit: number },
+): Promise<{ notes: NoteForAgents[]; hasMore: boolean }> {
+  const words = searchWords(text);
+  if (words.length === 0) return { notes: [], hasMore: false };
+  try {
+    const found = await selectNoteSearch(db, { words, kind: "all", areaId: null, limit });
+    return {
+      notes: found.items.map((item) => ({
+        id: item.id,
+        kind: item.kind,
+        day: item.day,
+        title: item.title,
+        excerpt: `${item.cutStart ? "…" : ""}${item.fragment.map((part) => part.text).join("")}${item.cutEnd ? "…" : ""}`,
+        area: item.areaName,
+        editedOn: item.editedOn,
+      })),
+      hasMore: found.more,
+    };
+  } catch (error) {
+    // The query's parameters are the words searched: log only the error's name and code.
+    console.error("notes_search_failed", describeError(error));
+    throw new Error("notes_search_failed");
+  }
 }

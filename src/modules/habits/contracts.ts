@@ -637,3 +637,43 @@ export async function selectCheckHabitOpenToday(
   const [habit] = habitsDueToday(await selectItems(db, today, where), now);
   return habit !== undefined && !countsAsDone(habit);
 }
+
+// --- Reads for the owner's agents (SPEC-agents, A3) --------------------------------------------
+// Trusts its caller (the MCP route checks the agent's token).
+
+/** The active habits with their compliance over the last 4 weeks, and each week's total. */
+export type HabitsForAgents = {
+  /** From the Monday 3 weeks back to today (YYYY-MM-DD, Lima). */
+  from: string;
+  to: string;
+  habits: { id: string; name: string; done: number; expected: number }[];
+  weeks: HabitsWeekOverview[];
+};
+
+/** The compliance of the active habits over the last 4 weeks (this one included), as of `now`. */
+export async function selectHabitsForAgents(db: Database, now: Date): Promise<HabitsForAgents> {
+  const to = ownerDateKey(now);
+  const thisMonday = mondayOf(to);
+  const mondays = [21, 14, 7, 0].map((days) => addDays(thisMonday, -days));
+  const from = mondays[0];
+  const options = await selectHabitOptions(db);
+  const [readings, weeks] = await Promise.all([
+    selectHabitsDoneDays(
+      db,
+      options.map((habit) => ({ habitId: habit.id, from, to })),
+      now,
+    ),
+    selectHabitsWeeksOverview(db, mondays, now),
+  ]);
+  return {
+    from,
+    to,
+    habits: options.map((habit, index) => ({
+      id: habit.id,
+      name: habit.name,
+      done: readings[index]?.done ?? 0,
+      expected: readings[index]?.expected ?? 0,
+    })),
+    weeks,
+  };
+}
