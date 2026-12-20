@@ -11,13 +11,13 @@ Cada tarea termina con el gate local liviano en verde, revisión del commit loca
   - Sin cambios de comportamiento ni de tablas (si la versión nueva pide columnas, se para y se consulta al owner).
   - **Aceptación:** login con contraseña y passkey igual que antes; los mismos 401 para cualquier email que no sea el del owner; ningún token en logs.
   - **Verificación:** unitarias de auth tocadas (`tests/lib/auth-logs.test.ts`, passkey, owner); integración de auth de a un archivo; `pnpm build` local (toca `package.json`); `security-auditor`; tras el deploy, **el owner** entra con passkey en el computador y en el iPhone.
-- [ ] **A2: Autorización OAuth** (M; `feat/agents-a2-oauth`) — depende de A1
+- [x] **A2: Autorización OAuth** (M; `feat/agents-a2-oauth`) — depende de A1
   - `jwt()`, `mcp({ loginPage: "/login", consentPage: "/consent", resource: "https://os.brahua.com/api/mcp", scopes })` y `cimd(...)` en `src/lib/auth.ts`, antes de `nextCookies()`; registro dinámico abierto apagado.
   - Tablas del plugin con la CLI de Better Auth → migración aditiva `0032` (Prettier sobre el snapshot); `EXPORTABLE_TABLES` sin tokens.
   - Rutas `/.well-known/*` que pida la doc instalada; `/consent` (nombre del cliente, alcances en español, «Permitir»/«Cancelar»); `/login` vuelve al flujo OAuth tras entrar; Ajustes → Agentes con «Revocar acceso».
   - **Aceptación:** sin sesión, el flujo manda a `/login`; con sesión de owner, `/consent` emite un código; revocar invalida el refresco; los metadatos responden sin cookie.
   - **Verificación:** unitarias (textos de alcances, componentes de `/consent` y Ajustes); integración `tests/integration/agents-oauth.test.ts` (flujo completo con un cliente CIMD de prueba, usuario no owner rechazado, revocación); `security-auditor`; accesibilidad de `/consent`; dispatch de `update-screenshots.yml` si cambian capturas. Sin E2E nueva.
-  - **Estado (2026-12-20):** implementado y revisado (code-reviewer, security-auditor, test-engineer), PR abierto; espera el OK del owner para el merge (toca auth).
+  - **Estado (2026-12-20):** en producción (#192), con el OK del owner. Los metadatos OAuth responden en os.brahua.com.
   - **Decisiones autónomas para revisar con el owner:** (1) `AGENT_CLIENT_HOSTS` vacío: ningún agente puede conectarse hasta que A3 confirme el host del documento CIMD de Claude Code (pregunta abierta 3); evita que cualquiera haga que el servidor pida URLs y guarde clientes antes de entrar (auditoría M1). (2) «Revocar acceso» es de un toque, sin confirmación ni deshacer: el agente solo vuelve a pedir permiso. (3) En loopback el puerto del `redirect_uri` puede cambiar (RFC 8252); ruta y host, no.
 - [ ] **A3: MCP de lectura** (M; `feat/agents-a3-mcp-read`) — depende de A2
   - `src/modules/agents/` (`module.ts`, `lock-keys.ts` con `AGENTS_ADVISORY_SPACE = 11_000`, `scopes.ts`, `define-agent-tool.ts`, `mcp/*.ts` una herramienta por archivo); `src/app/api/mcp/route.ts` (`createMcpHandler` + `requireMcpAuth`, solo `POST`).
