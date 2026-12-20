@@ -1,6 +1,6 @@
 # Spec: agents
 
-> Módulo `agents` del [mapa de capacidades](CAPABILITY-MAP.md) · Depende de `core`, `tasks` y `reminders` · Lee de `projects`, `goals`, `learning`, `notes`, `habits`, `health` y `household` · Estado: **BORRADOR v0.1** (2026-12-20, pendiente de aprobación del owner).
+> Módulo `agents` del [mapa de capacidades](CAPABILITY-MAP.md) · Depende de `core`, `tasks` y `reminders` · Lee de `projects`, `goals`, `learning`, `notes`, `habits`, `health` y `household` · Estado: **APROBADA v1.0** (2026-12-20).
 
 ## Objetivo
 
