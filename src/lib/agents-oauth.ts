@@ -40,3 +40,21 @@ export const OAUTH_MODEL_NAMES = {
   oauthConsent: "auth_oauth_consents",
   oauthClientAssertion: "auth_oauth_client_assertions",
 } as const;
+
+/**
+ * Hosts whose Client ID Metadata Documents may connect (security review of A2, M1). Without a
+ * list, anyone could make the server fetch any public URL and store a client row for it, before
+ * any sign-in. Empty until A3 confirms the host Claude Code publishes its document on (open
+ * question 3 of SPEC-agents): until then no agent can connect, which A2 does not need.
+ */
+export const AGENT_CLIENT_HOSTS: readonly string[] = [];
+
+/** Whether an agent's HTTPS client_id is on an allowed host (exact host match, no subdomains). */
+export function isAgentClientAllowed(clientIdUrl: string, hosts: readonly string[]): boolean {
+  try {
+    const url = new URL(clientIdUrl);
+    return url.protocol === "https:" && hosts.includes(url.hostname.toLowerCase());
+  } catch {
+    return false;
+  }
+}

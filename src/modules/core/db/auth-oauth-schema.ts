@@ -2,8 +2,17 @@
 // (@better-auth/oauth-provider) and `cimd` plugins of Better Auth 1.7.31. Field keys are the plugin
 // field names (the Drizzle adapter maps by key); columns follow the repo's snake_case. On Postgres
 // the adapter stores `string[]` as `text[]` and `json` as `jsonb` (supportsArrays/supportsJSON).
-// Model names are set in src/lib/auth.ts (`AUTH_OAUTH_MODEL_NAMES`); keep both in sync.
-import { boolean, index, integer, jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+// Model names are OAUTH_MODEL_NAMES in src/lib/agents-oauth.ts; keep both in sync.
+import {
+  boolean,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+} from "drizzle-orm/pg-core";
 import { authSessions, authUsers } from "./auth-schema";
 
 const ts = (name: string) => timestamp(name, { withTimezone: true });
@@ -95,6 +104,11 @@ export const authOauthClientResources = pgTable(
   (table) => [
     index("auth_oauth_client_resources_client_id_idx").on(table.clientId),
     index("auth_oauth_client_resources_resource_id_idx").on(table.resourceId),
+    // The plugin relies on one row per pair (its "alreadyLinked" answer is this violation).
+    uniqueIndex("auth_oauth_client_resources_client_resource_key").on(
+      table.clientId,
+      table.resourceId,
+    ),
   ],
 );
 

@@ -14,9 +14,11 @@ type SearchParams = Record<string, string | string[] | undefined>;
 export async function readConsentRequest(params: SearchParams): Promise<ConsentRequest | null> {
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) {
-    if (typeof value === "string") query.append(key, value);
-    // A repeated parameter is never part of a signed query the provider made: refuse it.
-    else if (Array.isArray(value)) return null;
+    // Repeated parameters (e.g. two `resource`) stay repeated: the signature covers them all,
+    // and the verifier also requires exactly one `sig`.
+    for (const item of Array.isArray(value) ? value : value === undefined ? [] : [value]) {
+      query.append(key, item);
+    }
   }
   const { secret } = await getAuth().$context;
   if (!(await verifyOAuthQueryParams(query.toString(), secret))) return null;

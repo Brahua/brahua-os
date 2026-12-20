@@ -4,7 +4,7 @@
 // tokens keep working. Revoking here deletes the consent AND revokes every live refresh token of
 // that agent in one transaction, so the agent must ask again. Access tokens are JWTs and expire
 // on their own (≤ 1 h, AGENT_ACCESS_TOKEN_TTL), as the spec accepts.
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import type { Database } from "@/lib/db";
 import {
   authOauthAccessTokens,
@@ -12,6 +12,7 @@ import {
   authOauthConsents,
   authOauthRefreshTokens,
 } from "@/modules/core/db/auth-oauth-schema";
+import { authVerifications } from "@/modules/core/db/auth-schema";
 
 export type AgentConnection = {
   clientId: string;
@@ -66,6 +67,17 @@ export async function revokeAgentAccess(
           eq(authOauthAccessTokens.userId, userId),
           eq(authOauthAccessTokens.clientId, clientId),
           isNull(authOauthAccessTokens.revoked),
+        ),
+      );
+    // A code issued just before revoking (10 min) would otherwise buy a new refresh token
+    // (security review of A2, L1). The plugin stores it as JSON in the verification table.
+    await tx
+      .delete(authVerifications)
+      .where(
+        and(
+          sql`${authVerifications.value}::jsonb ->> 'type' = 'authorization_code'`,
+          sql`${authVerifications.value}::jsonb ->> 'userId' = ${userId}`,
+          sql`${authVerifications.value}::jsonb -> 'query' ->> 'client_id' = ${clientId}`,
         ),
       );
     await tx

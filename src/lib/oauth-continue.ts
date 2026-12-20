@@ -2,6 +2,8 @@
 // `{ redirect: true, url }`: the consent page, or the agent's callback if it already consented.
 // The login page follows it instead of going to "/". Client-safe; no server imports.
 
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
 /** The URL to continue to, or null for a normal sign-in. Only http(s) and same-origin paths. */
 export function oauthContinueUrl(data: unknown): string | null {
   if (typeof data !== "object" || data === null) return null;
@@ -19,8 +21,10 @@ export function oauthResultUrl(data: unknown): string | null {
   if (typeof url !== "string") return null;
   if (url.startsWith("/") && !url.startsWith("//")) return url;
   try {
-    const { protocol } = new URL(url);
-    return protocol === "https:" || protocol === "http:" ? url : null;
+    const { protocol, hostname } = new URL(url);
+    if (protocol === "https:") return url;
+    // Plain http only for an agent's loopback callback (RFC 8252), never another host.
+    return protocol === "http:" && LOOPBACK_HOSTS.has(hostname) ? url : null;
   } catch {
     return null;
   }

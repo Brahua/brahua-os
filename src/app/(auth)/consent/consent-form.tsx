@@ -4,7 +4,7 @@ import { Check, X } from "lucide-react";
 import { useState } from "react";
 import { Key, Lcd } from "@/design-system";
 import { oauthResultUrl } from "@/lib/oauth-continue";
-import { CONSENT_COPY } from "@/modules/agents/agents-copy";
+import { AGENTS_SETTINGS_COPY, CONSENT_COPY } from "@/modules/agents/agents-copy";
 
 const ERROR_ID = "consent-error";
 const loadAuthClient = () => import("@/lib/auth-client").then((module) => module.authClient);
@@ -48,7 +48,11 @@ export function ConsentForm() {
     <div className="flex flex-col gap-5" aria-busy={pending !== null}>
       <div role="alert" aria-atomic="true">
         {failed ? (
-          <Lcd id={ERROR_ID} tag={<span aria-hidden>Agentes</span>} live={false}>
+          <Lcd
+            id={ERROR_ID}
+            tag={<span aria-hidden>{AGENTS_SETTINGS_COPY.title}</span>}
+            live={false}
+          >
             {CONSENT_COPY.failed}
           </Lcd>
         ) : null}
@@ -63,7 +67,7 @@ export function ConsentForm() {
         aria-describedby={failed ? ERROR_ID : undefined}
         onClick={() => void decide(true)}
       >
-        {pending === "allow" ? "Conectando…" : CONSENT_COPY.allow}
+        {pending === "allow" ? CONSENT_COPY.allowing : CONSENT_COPY.allow}
       </Key>
       <Key
         type="button"
@@ -73,7 +77,7 @@ export function ConsentForm() {
         aria-disabled={pending !== null}
         onClick={() => void decide(false)}
       >
-        {CONSENT_COPY.cancel}
+        {pending === "cancel" ? CONSENT_COPY.cancelling : CONSENT_COPY.cancel}
       </Key>
     </div>
   );

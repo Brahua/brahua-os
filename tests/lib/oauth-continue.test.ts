@@ -42,4 +42,11 @@ describe("oauthResultUrl (answer of the consent endpoint)", () => {
     expect(oauthResultUrl({ url: "//evil.example/x" })).toBeNull();
     expect(oauthResultUrl({})).toBeNull();
   });
+
+  test("plain http only for a loopback callback", () => {
+    expect(oauthResultUrl({ url: "http://127.0.0.1:9/cb" })).toBe("http://127.0.0.1:9/cb");
+    expect(oauthResultUrl({ url: "http://[::1]:9/cb" })).toBe("http://[::1]:9/cb");
+    expect(oauthResultUrl({ url: "http://evil.example/cb" })).toBeNull();
+    expect(oauthResultUrl({ url: "https://evil.example/cb" })).toBe("https://evil.example/cb");
+  });
 });

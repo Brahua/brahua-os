@@ -2,18 +2,30 @@
 // real Better Auth handler and the test database. The CIMD metadata transport is faked (no
 // network): the agent is identified by an HTTPS client_id URL, as Claude Code does.
 import { createHash, randomBytes } from "node:crypto";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { readConsentRequest } from "@/lib/agents-consent";
 import { mcpResource } from "@/lib/agents-oauth";
 import { createAuth, type Auth } from "@/lib/auth";
 import { resolveAuthEnv } from "@/lib/auth-env";
-import { authOauthConsents, authOauthRefreshTokens } from "@/modules/core/db/auth-oauth-schema";
-import { authUsers } from "@/modules/core/db/auth-schema";
+import {
+  authOauthClients,
+  authOauthConsents,
+  authOauthRefreshTokens,
+} from "@/modules/core/db/auth-oauth-schema";
+import { authUsers, authVerifications } from "@/modules/core/db/auth-schema";
 import { upsertOwner } from "@/modules/core/owner";
 import { listAgentConnections, revokeAgentAccess } from "@/modules/agents/agent-access";
 import { testDb } from "./test-db";
 
 const request = vi.hoisted(() => ({ headers: new Headers() }));
+vi.mock("server-only", () => ({}));
+// /consent reads the signed query with the app's auth instance: here, the test's one.
+const current = vi.hoisted(() => ({ auth: null as unknown }));
+vi.mock("@/lib/auth", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/auth")>()),
+  getAuth: () => current.auth,
+}));
 vi.mock("next/headers", () => ({ headers: async () => request.headers }));
 vi.mock("@/lib/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/db")>()),
@@ -31,6 +43,7 @@ const ENV = {
   NODE_ENV: "test",
 };
 
+const AGENT_HOSTS = ["agents.example"];
 const CLIENT_ID = "https://agents.example/lab/client.json";
 const REDIRECT_URI = "http://localhost:33418/callback";
 const SCOPE = "openid offline_access brahua:read brahua:tasks.create";
@@ -81,19 +94,26 @@ function pkce() {
 let auth: Auth;
 
 beforeEach(async () => {
+  metadataTransport.mockClear();
   auth = createAuth(testDb, resolveAuthEnv(ENV), {
     fetchClientMetadataResource: metadataTransport,
+    agentClientHosts: AGENT_HOSTS,
   });
+  current.auth = auth;
   await upsertOwner(testDb, { email: OWNER, password: PASSWORD });
 });
 
-async function authorize(challenge: string, cookie?: string) {
+async function authorize(
+  challenge: string,
+  cookie?: string,
+  { clientId = CLIENT_ID, redirectUri = REDIRECT_URI, scope = SCOPE } = {},
+) {
   const url = new URL(`${BASE_URL}/api/auth/oauth2/authorize`);
   url.search = new URLSearchParams({
     response_type: "code",
-    client_id: CLIENT_ID,
-    redirect_uri: REDIRECT_URI,
-    scope: SCOPE,
+    client_id: clientId,
+    redirect_uri: redirectUri,
+    scope,
     state: "state-123",
     code_challenge: challenge,
     code_challenge_method: "S256",
@@ -102,6 +122,22 @@ async function authorize(challenge: string, cookie?: string) {
   return auth.handler(
     new Request(url, { headers: headers(cookie ? { cookie } : {}), redirect: "manual" }),
   );
+}
+
+/** The signed query authorize sends to /login (and then to /consent). */
+async function signedQuery(): Promise<URLSearchParams> {
+  const response = await authorize(pkce().challenge);
+  return new URL(response.headers.get("location") ?? "", BASE_URL).searchParams;
+}
+
+/** As Next gives searchParams to a page: a repeated key (the provider's `ba_param`) is an array. */
+function toRecord(query: URLSearchParams): Record<string, string | string[]> {
+  const record: Record<string, string | string[]> = {};
+  for (const key of new Set(query.keys())) {
+    const values = query.getAll(key);
+    record[key] = values.length === 1 ? values[0] : values;
+  }
+  return record;
 }
 
 /** Runs the whole browser part of the flow and returns the authorization code. */
@@ -257,9 +293,205 @@ describe("agents OAuth (A2)", () => {
     expect(after.status).toBe(400);
   });
 
-  test("revoking only touches the owner's own rows for that agent", async () => {
+  test("revoking with nothing connected is a no-op, not an error", async () => {
     const [owner] = await testDb.select({ id: authUsers.id }).from(authUsers);
-    // Nothing connected: revoking is a no-op, not an error.
     await expect(revokeAgentAccess(testDb, owner.id, CLIENT_ID)).resolves.toBeUndefined();
+  });
+
+  test("revoking another agent leaves this one's access alone", async () => {
+    const { verifier, challenge } = pkce();
+    const { code } = await getCode(challenge);
+    const issued = (await (
+      await token({
+        grant_type: "authorization_code",
+        code,
+        redirect_uri: REDIRECT_URI,
+        code_verifier: verifier,
+      })
+    ).json()) as { refresh_token: string };
+    const [owner] = await testDb.select({ id: authUsers.id }).from(authUsers);
+
+    await revokeAgentAccess(testDb, owner.id, "https://agents.example/music/client.json");
+
+    expect(await listAgentConnections(testDb, owner.id)).toHaveLength(1);
+    const refreshed = await token({
+      grant_type: "refresh_token",
+      refresh_token: issued.refresh_token,
+    });
+    expect(refreshed.status).toBe(200);
+  });
+
+  test("a code issued before revoking cannot be exchanged after it", async () => {
+    const { verifier, challenge } = pkce();
+    const { code } = await getCode(challenge);
+    const [owner] = await testDb.select({ id: authUsers.id }).from(authUsers);
+    const codes = () =>
+      testDb.$count(
+        authVerifications,
+        sql`${authVerifications.value}::jsonb ->> 'type' = 'authorization_code'`,
+      );
+    expect(await codes()).toBe(1);
+
+    await revokeAgentAccess(testDb, owner.id, CLIENT_ID);
+
+    expect(await codes()).toBe(0);
+    const response = await token({
+      grant_type: "authorization_code",
+      code,
+      redirect_uri: REDIRECT_URI,
+      code_verifier: verifier,
+    });
+    expect(response.status).toBe(400);
+  });
+
+  test("an authorization code works only once", async () => {
+    const { verifier, challenge } = pkce();
+    const { code } = await getCode(challenge);
+    const body = {
+      grant_type: "authorization_code",
+      code,
+      redirect_uri: REDIRECT_URI,
+      code_verifier: verifier,
+    };
+
+    expect((await token(body)).status).toBe(200);
+    expect((await token(body)).status).toBe(400);
+  });
+});
+
+describe("who may connect (A2 limits)", () => {
+  test("someone who is not the owner cannot sign in to continue the flow", async () => {
+    await upsertOwner(testDb, { email: "intruder@example.com", password: PASSWORD });
+    const query = await signedQuery();
+
+    const signIn = await auth.handler(
+      new Request(`${BASE_URL}/api/auth/sign-in/email`, {
+        method: "POST",
+        headers: { ...headers(), "content-type": "application/json" },
+        body: JSON.stringify({
+          email: "intruder@example.com",
+          password: PASSWORD,
+          oauth_query: query.toString(),
+        }),
+      }),
+    );
+
+    expect(signIn.ok).toBe(false);
+    expect(signIn.headers.getSetCookie().join(";")).not.toContain("session_token=");
+    expect(await testDb.$count(authOauthConsents)).toBe(0);
+  });
+
+  test("consenting without a session is refused", async () => {
+    const query = await signedQuery();
+    const consent = await auth.handler(
+      new Request(`${BASE_URL}/api/auth/oauth2/consent`, {
+        method: "POST",
+        headers: { ...headers(), "content-type": "application/json" },
+        body: JSON.stringify({ accept: true, oauth_query: query.toString() }),
+      }),
+    );
+    expect(consent.status).toBe(401);
+    expect(await testDb.$count(authOauthConsents)).toBe(0);
+  });
+
+  test("an agent on a host that is not allowed is refused before anything is fetched or stored", async () => {
+    const response = await authorize(pkce().challenge, undefined, {
+      clientId: "https://evil.example/client.json",
+    });
+
+    expect(response.headers.get("location") ?? "").not.toContain("/login");
+    expect(metadataTransport).not.toHaveBeenCalled();
+    expect(await testDb.$count(authOauthClients)).toBe(0);
+    // Positive control: the allowed agent does reach /login.
+    expect((await authorize(pkce().challenge)).headers.get("location")).toContain("/login");
+  });
+
+  /** Runs the flow as far as it goes for a redirect_uri; returns the URL a code went to, if any. */
+  async function codeDestination(redirectUri: string): Promise<string | null> {
+    const response = await authorize(pkce().challenge, undefined, { redirectUri });
+    const location = new URL(response.headers.get("location") ?? "", BASE_URL);
+    if (location.pathname !== "/login")
+      return location.searchParams.get("code") ? location.href : null;
+    const signIn = await auth.handler(
+      new Request(`${BASE_URL}/api/auth/sign-in/email`, {
+        method: "POST",
+        headers: { ...headers(), "content-type": "application/json" },
+        body: JSON.stringify({
+          email: OWNER,
+          password: PASSWORD,
+          oauth_query: location.search.slice(1),
+        }),
+      }),
+    );
+    const next = new URL(
+      ((await signIn.json().catch(() => ({}))) as { url?: string }).url ?? "/",
+      BASE_URL,
+    );
+    if (next.pathname !== "/consent") return next.searchParams.get("code") ? next.href : null;
+    const consent = await auth.handler(
+      new Request(`${BASE_URL}/api/auth/oauth2/consent`, {
+        method: "POST",
+        headers: { ...headers({ cookie: cookieFrom(signIn) }), "content-type": "application/json" },
+        body: JSON.stringify({ accept: true, oauth_query: next.search.slice(1) }),
+      }),
+    );
+    const url = ((await consent.json().catch(() => ({}))) as { url?: string }).url;
+    return url && new URL(url).searchParams.get("code") ? url : null;
+  }
+
+  test("a code only goes to a redirect_uri the agent's document lists", async () => {
+    // Another path on loopback, or another host: never.
+    expect(await codeDestination("http://localhost:33418/other")).toBeNull();
+    expect(await codeDestination("https://evil.example/callback")).toBeNull();
+    // Positive control, and RFC 8252: a loopback callback may change its port (the agent picks a
+    // free one each time); only the same machine can receive it.
+    expect(await codeDestination("http://localhost:40000/callback")).toMatch(
+      /^http:\/\/localhost:40000\/callback\?code=/,
+    );
+  });
+
+  test("a metadata document that does not answer is refused", async () => {
+    const response = await authorize(pkce().challenge, undefined, {
+      clientId: "https://agents.example/missing/client.json",
+    });
+    expect(response.headers.get("location") ?? "").not.toContain("/login");
+    expect(await testDb.$count(authOauthClients)).toBe(0);
+  });
+});
+
+describe("/consent reads only what the provider signed", () => {
+  test("the signed query as sent is accepted, with the name the agent's document gave", async () => {
+    const query = await signedQuery();
+    expect(await readConsentRequest(toRecord(query))).toEqual({
+      clientId: CLIENT_ID,
+      clientName: "Lab",
+      scopes: SCOPE.split(" "),
+    });
+  });
+
+  test("a scope added to the link is refused", async () => {
+    const query = await signedQuery();
+    query.set("scope", `${SCOPE} brahua:status.write`);
+    expect(await readConsentRequest(toRecord(query))).toBeNull();
+  });
+
+  test("a second signature or a missing one is refused", async () => {
+    const query = await signedQuery();
+    const record: Record<string, string | string[]> = toRecord(query);
+    expect(await readConsentRequest({ ...record, sig: [query.get("sig") ?? "", "x"] })).toBeNull();
+    const unsigned = { ...record };
+    delete unsigned.sig;
+    expect(await readConsentRequest(unsigned)).toBeNull();
+  });
+
+  test("an expired link is refused", async () => {
+    const query = await signedQuery();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(Date.now() + 24 * 3600 * 1000);
+      expect(await readConsentRequest(toRecord(query))).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

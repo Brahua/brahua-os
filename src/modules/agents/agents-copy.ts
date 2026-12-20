@@ -39,6 +39,8 @@ export const CONSENT_COPY = {
   title: "Conectar un agente",
   intro: (agent: string) => `${agent} quiere acceder a brahua-os para:`,
   allow: "Permitir",
+  allowing: "Conectando…",
+  cancelling: "Cancelando…",
   cancel: "Cancelar",
   failed: "No se pudo completar la conexión. Vuelve a intentarlo desde el agente.",
   invalid: "Este enlace de conexión no es válido o caducó. Vuelve a intentarlo desde el agente.",

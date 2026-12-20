@@ -152,6 +152,7 @@ CREATE INDEX "auth_oauth_access_tokens_authorization_code_id_idx" ON "auth_oauth
 CREATE INDEX "auth_oauth_access_tokens_refresh_id_idx" ON "auth_oauth_access_tokens" USING btree ("refresh_id");--> statement-breakpoint
 CREATE INDEX "auth_oauth_client_resources_client_id_idx" ON "auth_oauth_client_resources" USING btree ("client_id");--> statement-breakpoint
 CREATE INDEX "auth_oauth_client_resources_resource_id_idx" ON "auth_oauth_client_resources" USING btree ("resource_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "auth_oauth_client_resources_client_resource_key" ON "auth_oauth_client_resources" USING btree ("client_id","resource_id");--> statement-breakpoint
 CREATE INDEX "auth_oauth_clients_user_id_idx" ON "auth_oauth_clients" USING btree ("user_id");--> statement-breakpoint
 CREATE INDEX "auth_oauth_consents_client_id_idx" ON "auth_oauth_consents" USING btree ("client_id");--> statement-breakpoint
 CREATE INDEX "auth_oauth_consents_user_id_idx" ON "auth_oauth_consents" USING btree ("user_id");--> statement-breakpoint

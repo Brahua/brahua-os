@@ -24,6 +24,8 @@ import {
   mcpResource,
   OAUTH_MODEL_NAMES,
   OAUTH_SCOPES,
+  AGENT_CLIENT_HOSTS,
+  isAgentClientAllowed,
 } from "./agents-oauth";
 import {
   isOwnerEmail,
@@ -112,6 +114,8 @@ export function isAcceptableOwnerSignIn(
 export type AuthDeps = {
   /** Fetches an agent's Client ID Metadata Document: SSRF-safe, no redirects (cimd/node). */
   fetchClientMetadataResource?: typeof nodeMetadataTransport;
+  /** Hosts allowed to identify agents (AGENT_CLIENT_HOSTS); tests use their own. */
+  agentClientHosts?: readonly string[];
 };
 
 export function createAuth(db: Database, env: AuthEnv, deps: AuthDeps = {}) {
@@ -278,6 +282,9 @@ export function createAuth(db: Database, env: AuthEnv, deps: AuthDeps = {}) {
       cimd({
         fetchClientMetadataResource: deps.fetchClientMetadataResource ?? nodeMetadataTransport,
         metadataProfile: "mcp-2026-07-28",
+        // Checked before anything is fetched or stored (security review of A2, M1).
+        isMetadataDocumentUrlAllowed: (clientIdUrl) =>
+          isAgentClientAllowed(clientIdUrl, deps.agentClientHosts ?? AGENT_CLIENT_HOSTS),
       }),
       // nextCookies must stay the last plugin (lets Server Actions set auth cookies).
       nextCookies(),

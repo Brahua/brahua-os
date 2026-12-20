@@ -1,14 +1,29 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { Lcd, Led } from "@/design-system";
 import { readConsentRequest } from "@/lib/agents-consent";
-import { requireOwner } from "@/lib/auth";
-import { CONSENT_COPY, consentScopeLines } from "@/modules/agents/agents-copy";
+import { getOwnerSession } from "@/lib/auth";
+import {
+  AGENTS_SETTINGS_COPY,
+  CONSENT_COPY,
+  consentScopeLines,
+} from "@/modules/agents/agents-copy";
 import { ConsentForm } from "./consent-form";
 
 export const metadata: Metadata = {
   title: "Conectar un agente · brahua-os",
   robots: { index: false, follow: false },
 };
+
+function toQuery(params: Record<string, string | string[] | undefined>): string {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    for (const item of Array.isArray(value) ? value : value === undefined ? [] : [value]) {
+      query.append(key, item);
+    }
+  }
+  return query.toString();
+}
 
 /**
  * OAuth consent for the owner's agents (SPEC-agents, A2). Better Auth sends the owner here after
@@ -19,8 +34,11 @@ export default async function ConsentPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requireOwner();
-  const consent = await readConsentRequest(await searchParams);
+  const params = await searchParams;
+  // Session gone (it expired between sign-in and here): back to /login with the agent's signed
+  // request, so signing in continues the flow instead of landing on Hoy.
+  if (!(await getOwnerSession())) redirect(`/login?${toQuery(params)}`);
+  const consent = await readConsentRequest(params);
 
   return (
     <main className="bo-safe-area flex flex-1 flex-col">
@@ -49,7 +67,9 @@ export default async function ConsentPage({
               <ConsentForm />
             </>
           ) : (
-            <Lcd tag={<span aria-hidden>Agentes</span>}>{CONSENT_COPY.invalid}</Lcd>
+            <Lcd tag={<span aria-hidden>{AGENTS_SETTINGS_COPY.title}</span>}>
+              {CONSENT_COPY.invalid}
+            </Lcd>
           )}
         </div>
       </div>
