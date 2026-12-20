@@ -45,7 +45,11 @@ describe("AGENT_TOOLS", () => {
     expect(files.length).toBeGreaterThan(5);
     const offenders: string[] = [];
     for (const file of files) {
-      if (/modules\/finance/.test(await readFile(path.join(root, file), "utf8")))
+      if (
+        /(from|import)\s*\(?\s*["'][^"']*finance/i.test(
+          await readFile(path.join(root, file), "utf8"),
+        )
+      )
         offenders.push(file);
     }
     expect(offenders).toEqual([]);

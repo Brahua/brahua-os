@@ -16,6 +16,10 @@ import { READ_SCOPE } from "@/modules/agents/scopes";
 import { mcpResource } from "./agents-oauth";
 import type { Auth } from "./auth";
 import type { Database } from "./db";
+import { describeError } from "./describe-error";
+
+/** The largest request body the agents may send (a tool call is a few hundred bytes). */
+export const MCP_MAX_BODY_BYTES = 64 * 1024;
 
 /** The agent a verified token names, and the scopes it carries. */
 export function agentFromClaims(claims: Record<string, unknown>): {
@@ -52,9 +56,19 @@ export function createAgentsMcpHandler({
     // version (`modelName` vs `storeInDatabase`). The integration test runs it for real.
     auth as unknown as Parameters<typeof requireMcpAuth>[0],
     (request, claims) => {
+      // Only the declared length is checked: the SDK still caps a streamed body at 4 MiB.
+      if (Number(request.headers.get("content-length") ?? 0) > MCP_MAX_BODY_BYTES) {
+        return new Response(null, { status: 413 });
+      }
       const { clientId, scopes } = agentFromClaims(claims);
       const context = { db, clientId, scopes, now: now() };
-      return createMcpHandler(() => buildAgentServer(tools, context)).fetch(request);
+      return createMcpHandler(() => buildAgentServer(tools, context), {
+        // The SDK's own failures (outside a tool): only the error's name and code, never its text.
+        onerror: (error) =>
+          console.error(
+            JSON.stringify({ level: "error", event: "agent_mcp_failed", ...describeError(error) }),
+          ),
+      }).fetch(request);
     },
     { resource: mcpResource(baseURL), requiredScopes: [READ_SCOPE] },
   );

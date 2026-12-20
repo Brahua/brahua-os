@@ -764,8 +764,15 @@ const moduleBoundaries = [
         {
           patterns: [
             {
-              group: ["@/modules/finance", "@/modules/finance/*"],
+              // Any path that names a `finance` segment, however it is spelled (alias, relative,
+              // `..` tricks), so a relative import cannot slip past the alias rule.
+              regex: "(^|/)finance(/|$)",
               message: "Ningún agente lee finanzas (SPEC-agents «Límites»).",
+            },
+            {
+              // Leaving `agents` by a relative path would dodge the contracts rule below.
+              regex: "^(\\.\\./){2,}",
+              message: "`agents` importa otros módulos por `@/modules/<módulo>/contracts`.",
             },
             {
               // A regex: in gitignore-style groups a folder left out can't let its contracts back in.

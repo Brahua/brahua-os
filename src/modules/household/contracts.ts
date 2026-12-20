@@ -10,7 +10,13 @@ import { selectProducts } from "./products";
 
 export type HouseholdForAgents = {
   /** Products on the list: still to buy, then already bought. */
-  shopping: { name: string; category: string; quantity: string | null; bought: boolean }[];
+  shopping: {
+    id: string;
+    name: string;
+    category: string;
+    quantity: string | null;
+    bought: boolean;
+  }[];
   /** Pending cleaning tasks, the soonest first. */
   cleaning: {
     id: string;
@@ -30,7 +36,10 @@ export async function selectHouseholdForAgents(db: Database): Promise<HouseholdF
   return {
     shopping: products
       .filter((product) => product.status !== "idle")
+      // Still to buy first (stable: by name inside each group, as the list reads them).
+      .sort((a, b) => Number(a.status === "bought") - Number(b.status === "bought"))
       .map((product) => ({
+        id: product.id,
         name: product.name,
         category: product.category,
         quantity: product.quantity,

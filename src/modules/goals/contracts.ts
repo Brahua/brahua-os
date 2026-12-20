@@ -18,7 +18,7 @@ import { ownerDateKey } from "@/lib/time";
 import { goalEntries, goals } from "./db/schema";
 import { readGoal, unitOf } from "./goal-text";
 import type { GoalSourceKind } from "./goal-constants";
-import { selectVisibleGoals } from "./goals";
+import { selectGoalItems, selectVisibleGoals, visibleGoal } from "./goals";
 import { periodLabel, periodOf, periodPhase } from "./pace";
 import { goalPath } from "./routes";
 import { revalidateWeeklyObjective } from "./revalidate";
@@ -252,7 +252,7 @@ export async function setWeeklyObjectiveForWeek(
 
 // --- Reads for the owner's agents (SPEC-agents, A3) --------------------------------------------
 // The goals as the page reads them (habit and project goals with what their source read), with
-// the same pace sentence the owner sees. Trusts its caller (the MCP route checks the token).
+// the same pace sentence the owner sees, without the page's write (settling achievements). Trusts its caller (the MCP route checks the token).
 
 /** A goal as an agent reads it. */
 export type GoalForAgents = {
@@ -275,10 +275,13 @@ export type GoalForAgents = {
 /** Active goals of this period (year or quarter), and the week's objective, on `today`. */
 export async function selectGoalsForAgents(
   db: Database,
-  today: string,
+  now: Date,
 ): Promise<{ goals: GoalForAgents[]; weeklyObjective: string | null }> {
+  const today = ownerDateKey(now);
   const [items, weekly] = await Promise.all([
-    selectVisibleGoals(db),
+    // Read only: unlike the page it never settles an achievement (an agent's read writes nothing;
+    // `readGoal` still shows a reached target as done).
+    selectGoalItems(db, visibleGoal, now),
     selectWeeklyObjective(db, mondayOf(today)),
   ]);
   const goals = items

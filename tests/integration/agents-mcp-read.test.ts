@@ -6,9 +6,14 @@ import { createAgentsMcpHandler } from "@/lib/agents-mcp";
 import { mcpResource } from "@/lib/agents-oauth";
 import { createAuth, type Auth } from "@/lib/auth";
 import { resolveAuthEnv } from "@/lib/auth-env";
-import { ownerDateKey } from "@/lib/time";
 import { AGENT_TOOLS } from "@/modules/agents/tools";
 import { lifeAreas } from "@/modules/core/db/schema";
+import { goals, weeklyObjectives } from "@/modules/goals/db/schema";
+import { habits } from "@/modules/habits/db/schema";
+import { healthSessions } from "@/modules/health/db/schema";
+import { householdProducts } from "@/modules/household/db/schema";
+import { learningTracks } from "@/modules/learning/db/schema";
+import { notes } from "@/modules/notes/db/schema";
 import { financeExpenses, financeRecurringPayments } from "@/modules/finance/db/schema";
 import { projects } from "@/modules/projects/db/schema";
 import { tasks } from "@/modules/tasks/db/schema";
@@ -30,13 +35,28 @@ const ENV = {
   NODE_ENV: "test",
 };
 
+/** The tools' clock: Wednesday 16 December 2026, 10:00 in Lima (tokens use the real time). */
+const NOW = new Date("2026-12-16T15:00:00Z");
+const TODAY = "2026-12-16";
+
 let auth: Auth;
 let handler: (request: Request) => Promise<Response>;
 
 beforeEach(() => {
   auth = createAuth(testDb, resolveAuthEnv(ENV));
-  handler = createAgentsMcpHandler({ auth, db: testDb, baseURL: BASE_URL });
+  handler = createAgentsMcpHandler({ auth, db: testDb, baseURL: BASE_URL, now: () => NOW });
 });
+
+let areaCounter = 0;
+async function area(name = "Trabajo") {
+  const [row] = await testDb
+    .insert(lifeAreas)
+    .values({ slug: `area-${++areaCounter}`, name, icon: "briefcase", color: "work" })
+    .returning();
+  return row;
+}
+
+const titles = (result: { tasks: { title: string }[] }) => result.tasks.map((task) => task.title);
 
 /** An access token as the token endpoint issues it, with overridable claims. */
 async function accessToken(claims: Record<string, unknown> = {}): Promise<string> {
@@ -142,13 +162,10 @@ describe("agents MCP: the read tools (A3)", () => {
   });
 
   test("list_projects returns the real projects with their progress", async () => {
-    const [area] = await testDb
-      .insert(lifeAreas)
-      .values({ slug: "work", name: "Trabajo", icon: "briefcase", color: "work" })
-      .returning();
+    const work = await area();
     const [project] = await testDb
       .insert(projects)
-      .values({ name: "brahua-os", lifeAreaId: area.id, status: "active" })
+      .values({ name: "brahua-os", lifeAreaId: work.id, status: "active" })
       .returning();
     await testDb.insert(tasks).values([
       { title: "Hecha", projectId: project.id, doneAt: new Date() },
@@ -174,13 +191,10 @@ describe("agents MCP: the read tools (A3)", () => {
   });
 
   test("get_project includes its pending tasks; a missing one is null", async () => {
-    const [area] = await testDb
-      .insert(lifeAreas)
-      .values({ slug: "work", name: "Trabajo", icon: "briefcase", color: "work" })
-      .returning();
+    const work = await area();
     const [project] = await testDb
       .insert(projects)
-      .values({ name: "brahua-os", lifeAreaId: area.id })
+      .values({ name: "brahua-os", lifeAreaId: work.id })
       .returning();
     await testDb.insert(tasks).values({ title: "Conectar Lab", projectId: project.id });
     const token = await accessToken();
@@ -241,7 +255,8 @@ describe("agents MCP: the read tools (A3)", () => {
 
   test("no tool ever returns finance data (SPEC-agents «Límites»)", async () => {
     // A payment due today and an expense today, with values no other module could produce.
-    const today = ownerDateKey(new Date());
+    const today = TODAY;
+    const seeded = await seedEveryModule();
     const [payment] = await testDb
       .insert(financeRecurringPayments)
       .values({
@@ -261,20 +276,216 @@ describe("agents MCP: the read tools (A3)", () => {
     });
     // Positive control: finance's own contract does see it (so the check below can fail).
     const { selectFinanceTodaySummary } = await import("@/modules/finance/contracts");
-    expect(JSON.stringify(await selectFinanceTodaySummary(testDb, new Date()))).toContain(
-      payment.name,
-    );
+    expect(JSON.stringify(await selectFinanceTodaySummary(testDb, NOW))).toContain(payment.name);
     const token = await accessToken();
     const args: Record<string, Record<string, unknown>> = {
-      get_project: { id: "00000000-0000-4000-8000-000000000000" },
-      search_notes: { query: "canario" },
+      get_project: { id: seeded.projectId },
+      search_notes: { query: "semilla" },
       list_tasks: { includeDone: true },
     };
     const leaks: string[] = [];
+    const empty: string[] = [];
     for (const tool of AGENT_TOOLS) {
       const { text } = await callTool(tool.name, args[tool.name] ?? {}, token);
       if (/CANARIO|987654|9876[.,]54/i.test(text)) leaks.push(tool.name);
+      // Every tool answered with real rows: an empty answer could not leak anything.
+      if (!/SEMILLA|"minutes":60/.test(text)) empty.push(tool.name);
     }
     expect(leaks).toEqual([]);
+    expect(empty).toEqual([]);
+  });
+});
+
+/** One live row per module, each named «SEMILLA …», all relevant on TODAY. */
+async function seedEveryModule() {
+  const work = await area("SEMILLA área");
+  const [project] = await testDb
+    .insert(projects)
+    .values({ name: "SEMILLA proyecto", lifeAreaId: work.id, status: "active", dueDate: TODAY })
+    .returning();
+  await testDb
+    .insert(tasks)
+    .values({ title: "SEMILLA tarea", projectId: project.id, dueDate: TODAY });
+  await testDb.insert(habits).values({
+    name: "SEMILLA hábito",
+    measure: "check",
+    frequency: "daily",
+    startDate: "2026-11-01",
+    sortOrder: 0,
+  });
+  await testDb.insert(goals).values({
+    title: "SEMILLA meta",
+    periodKind: "year",
+    year: 2026,
+    sourceKind: "manual",
+    target: 10,
+    unit: "libros",
+    position: 0,
+  });
+  await testDb
+    .insert(weeklyObjectives)
+    .values({ weekStart: "2026-12-14", text: "SEMILLA objetivo" });
+  await testDb
+    .insert(learningTracks)
+    .values({ title: "SEMILLA curso", kind: "course", position: 0 });
+  await testDb.insert(notes).values({ kind: "page", title: "SEMILLA nota", body: "semilla" });
+  await testDb
+    .insert(householdProducts)
+    .values({ name: "SEMILLA leche", nameKey: "semilla leche", status: "needed" });
+  await testDb.insert(healthSessions).values({
+    startedAt: new Date("2026-12-15T15:00:00Z"),
+    endedAt: new Date("2026-12-15T16:00:00Z"),
+  });
+  return { projectId: project.id };
+}
+
+describe("agents MCP: what each read leaves out (A3)", () => {
+  test("list_tasks: deleted tasks and tasks of a deleted project never appear; filters by Lima day", async () => {
+    const work = await area();
+    const [live, gone] = await testDb
+      .insert(projects)
+      .values([
+        { name: "Vivo", lifeAreaId: work.id },
+        { name: "Borrado", lifeAreaId: work.id, deletedAt: NOW },
+      ])
+      .returning();
+    await testDb.insert(tasks).values([
+      { title: "Bandeja", createdAt: new Date("2026-12-10T12:00:00Z") },
+      { title: "Borrada", deletedAt: NOW },
+      { title: "De proyecto borrado", projectId: gone.id },
+      { title: "Hecha hoy 00:00", doneAt: new Date("2026-12-16T05:00:00Z") },
+      { title: "Hecha ayer 23:59", doneAt: new Date("2026-12-16T04:59:59Z") },
+      { title: "Vence hoy", projectId: live.id, dueDate: TODAY },
+      { title: "Vence mañana", projectId: live.id, dueDate: "2026-12-17" },
+    ]);
+    const token = await accessToken();
+    const call = async (args: Record<string, unknown>) =>
+      (await callTool("list_tasks", args, token)).json();
+
+    const all = titles(await call({ includeDone: true }));
+    expect(all).not.toContain("Borrada");
+    expect(all).not.toContain("De proyecto borrado");
+    expect(all).toContain("Hecha hoy 00:00");
+    expect(titles(await call({ inbox: true, includeDone: true }))).toEqual(["Bandeja"]);
+    expect(titles(await call({ doneSince: TODAY }))).toEqual(["Hecha hoy 00:00"]);
+    expect(titles(await call({ dueBefore: TODAY, includeDone: true }))).toEqual(["Vence hoy"]);
+    expect(titles(await call({ projectId: live.id })).sort()).toEqual([
+      "Vence hoy",
+      "Vence mañana",
+    ]);
+  });
+
+  test("get_project: a deleted project is null", async () => {
+    const [project] = await testDb
+      .insert(projects)
+      .values({ name: "Borrado", lifeAreaId: (await area()).id, deletedAt: NOW })
+      .returning();
+    const result = await callTool("get_project", { id: project.id }, await accessToken());
+    expect(result.json()).toEqual({ project: null });
+  });
+
+  test("list_goals: this period's goals and the week's objective; never archived or past ones", async () => {
+    await testDb.insert(goals).values([
+      {
+        title: "Activa",
+        periodKind: "year",
+        year: 2026,
+        sourceKind: "manual",
+        target: 10,
+        unit: "libros",
+        position: 0,
+      },
+      {
+        title: "Archivada",
+        periodKind: "year",
+        year: 2026,
+        sourceKind: "manual",
+        target: 10,
+        unit: "libros",
+        position: 1,
+        status: "archived",
+      },
+      {
+        title: "Del año pasado",
+        periodKind: "year",
+        year: 2025,
+        sourceKind: "manual",
+        target: 10,
+        unit: "libros",
+        position: 2,
+      },
+      {
+        title: "Borrada",
+        periodKind: "year",
+        year: 2026,
+        sourceKind: "manual",
+        target: 10,
+        unit: "libros",
+        position: 3,
+        deletedAt: NOW,
+      },
+    ]);
+    await testDb
+      .insert(weeklyObjectives)
+      .values({ weekStart: "2026-12-14", text: "Conectar a Lab" });
+
+    const result = (await callTool("list_goals", {}, await accessToken())).json();
+
+    expect(result.goals.map((goal: { title: string }) => goal.title)).toEqual(["Activa"]);
+    expect(result.goals[0]).toMatchObject({ period: "2026", value: 0, target: 10 });
+    expect(result.weeklyObjective).toBe("Conectar a Lab");
+  });
+
+  test("search_notes: a deleted note is never found", async () => {
+    await testDb.insert(notes).values([
+      { kind: "page", title: "Ideas", body: "una canción nueva" },
+      { kind: "page", title: "Vieja", body: "otra canción", deletedAt: NOW },
+    ]);
+    const result = (
+      await callTool("search_notes", { query: "canción" }, await accessToken())
+    ).json();
+    expect(result.notes.map((note: { title: string }) => note.title)).toEqual(["Ideas"]);
+  });
+
+  test("list_household: what is on the list, to buy first; never the catalog", async () => {
+    await testDb.insert(householdProducts).values([
+      { name: "Arroz", nameKey: "arroz", status: "bought", boughtAt: NOW },
+      { name: "Leche", nameKey: "leche", status: "needed" },
+      { name: "Sal", nameKey: "sal", status: "idle" },
+    ]);
+    const result = (await callTool("list_household", {}, await accessToken())).json();
+    expect(
+      result.shopping.map((item: { name: string; bought: boolean }) => [item.name, item.bought]),
+    ).toEqual([
+      ["Leche", false],
+      ["Arroz", true],
+    ]);
+  });
+
+  test("get_health_summary: whole weeks back to the Monday 3 weeks ago; no deleted or open sessions", async () => {
+    await testDb.insert(healthSessions).values([
+      // Monday 14 December, 10:00–11:00 in Lima.
+      { startedAt: new Date("2026-12-14T15:00:00Z"), endedAt: new Date("2026-12-14T16:00:00Z") },
+      // Monday 23 November, 00:30 in Lima: the first day of the window.
+      { startedAt: new Date("2026-11-23T05:30:00Z"), endedAt: new Date("2026-11-23T06:15:00Z") },
+      // Sunday 22 November, 23:30 in Lima: just before it.
+      { startedAt: new Date("2026-11-23T04:30:00Z"), endedAt: new Date("2026-11-23T05:00:00Z") },
+      {
+        startedAt: new Date("2026-12-15T15:00:00Z"),
+        endedAt: new Date("2026-12-15T16:00:00Z"),
+        deletedAt: NOW,
+      },
+      { startedAt: new Date("2026-12-16T14:00:00Z") },
+    ]);
+    const result = (await callTool("get_health_summary", {}, await accessToken())).json();
+    expect(result.since).toBe("2026-11-23T05:00:00.000Z");
+    expect(result.sessions).toEqual([
+      { day: "2026-12-14", routine: null, minutes: 60, newRecords: 0 },
+      { day: "2026-11-23", routine: null, minutes: 45, newRecords: 0 },
+    ]);
+    expect(result.perWeek).toEqual([
+      { weekStart: "2026-12-14", sessions: 1 },
+      { weekStart: "2026-11-23", sessions: 1 },
+    ]);
   });
 });

@@ -77,7 +77,7 @@ export async function getHealthWeekReview(weekStart: string): Promise<HealthWeek
 // Trusts its caller (the MCP route checks the agent's token). Session notes stay out.
 
 export type HealthSummaryForAgents = {
-  /** Finished sessions since `since` (an ISO instant), the newest first. */
+  /** Finished sessions since `since` (an ISO instant: a Monday 00:00 in Lima), newest first. */
   since: string;
   sessions: { day: string; routine: string | null; minutes: number; newRecords: number }[];
   /** Sessions per Lima week (its Monday), the newest first. */
@@ -91,7 +91,11 @@ export async function selectHealthSummaryForAgents(
   db: Database,
   now: Date,
 ): Promise<HealthSummaryForAgents> {
-  const since = new Date(now.getTime() - WEEKS_FOR_AGENTS * 7 * 24 * 3600 * 1000);
+  // From the Monday (Lima) 3 weeks before this week's: whole weeks, this one included.
+  const thisWeek = limaWeekBounds(ownerDateKey(now));
+  const since = new Date(
+    (thisWeek?.from ?? now).getTime() - (WEEKS_FOR_AGENTS - 1) * 7 * 24 * 3600 * 1000,
+  );
   const rows = await db
     .select({
       id: healthSessions.id,

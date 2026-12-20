@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ownerDayStart } from "@/lib/time";
 import { selectTasksForAgents } from "@/modules/tasks/contracts";
 import { defineAgentTool } from "../define-agent-tool";
 import { READ_SCOPE } from "../scopes";
@@ -10,7 +11,7 @@ export const listTasksTool = defineAgentTool({
   name: "list_tasks",
   title: "Tareas",
   description:
-    "Tasks, newest first, paginated. By default only pending ones. Filters: inbox (no area, no project), projectId, dueBefore (YYYY-MM-DD, pending due on or before), doneSince (YYYY-MM-DD, done since that day in Lima), includeDone. Pass the returned nextOffset to read the next page.",
+    "Tasks, paginated, newest first (soonest due first with dueBefore). Pending only unless includeDone. Filters: inbox (pending tasks with no area and no project), projectId, dueBefore (YYYY-MM-DD: pending tasks due on or before it), doneSince (YYYY-MM-DD: only tasks done since that day in Lima; overrides includeDone). Pass the returned nextOffset to read the next page.",
   scope: READ_SCOPE,
   input: z.object({
     inbox: z.boolean().optional(),
@@ -26,8 +27,7 @@ export const listTasksTool = defineAgentTool({
       inbox: input.inbox,
       projectId: input.projectId,
       dueBefore: input.dueBefore,
-      // 00:00 in Lima (UTC-5, no daylight saving) of that day.
-      doneSince: input.doneSince ? new Date(`${input.doneSince}T05:00:00Z`) : undefined,
+      doneSince: input.doneSince ? ownerDayStart(input.doneSince) : undefined,
       includeDone: input.includeDone,
       limit: input.limit,
       offset: input.offset,

@@ -19,14 +19,15 @@ export const getTodayTool = defineAgentTool({
   scope: READ_SCOPE,
   input: z.object({}),
   run: async (_input, { db, now }) => {
+    const day = ownerDateKey(now);
     const [tasks, habits, projects, weeklyObjective] = await Promise.all([
       selectTasksTodaySummary(db, now),
       selectHabitsDueToday(db, now),
       selectProjectsTodaySummary(db, now),
-      selectWeeklyObjectiveForAgents(db, ownerDateKey(now)),
+      selectWeeklyObjectiveForAgents(db, day),
     ]);
     return {
-      day: ownerDateKey(now),
+      day,
       tasks: tasks.map((task) => ({
         id: task.id,
         title: task.title,

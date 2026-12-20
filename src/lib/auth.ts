@@ -121,6 +121,9 @@ export type AuthDeps = {
 export function createAuth(db: Database, env: AuthEnv, deps: AuthDeps = {}) {
   return betterAuth({
     appName: "brahua-os",
+    // The jwt plugin's session JWT endpoint: nothing uses it, and it signs with the agents' keys
+    // (security review of A3, L1). OAuth's own `/oauth2/token` is a different path.
+    disabledPaths: ["/token"],
     baseURL: env.baseURL,
     secret: env.secret,
     trustedOrigins: env.trustedOrigins,

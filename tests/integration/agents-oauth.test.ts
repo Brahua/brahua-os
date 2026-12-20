@@ -495,4 +495,13 @@ describe("/consent reads only what the provider signed", () => {
       vi.useRealTimers();
     }
   });
+
+  test("the session JWT endpoint is off; OAuth's token endpoint still answers", async () => {
+    const off = await auth.handler(new Request(`${BASE_URL}/api/auth/token`));
+    expect(off.status).toBe(404);
+    const token = await auth.handler(
+      new Request(`${BASE_URL}/api/auth/oauth2/token`, { method: "POST" }),
+    );
+    expect(token.status).not.toBe(404);
+  });
 });

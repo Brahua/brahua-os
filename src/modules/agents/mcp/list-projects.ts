@@ -9,7 +9,9 @@ export const listProjectsTool = defineAgentTool({
   description:
     "The owner's projects with status, life area, objective, progress (whole percent) and dates. Optionally only some statuses (idea, active, paused, maintenance, done, canceled).",
   scope: READ_SCOPE,
-  input: z.object({ statuses: z.array(z.enum(PROJECT_STATUSES)).max(6).optional() }),
+  input: z.object({
+    statuses: z.array(z.enum(PROJECT_STATUSES)).max(PROJECT_STATUSES.length).optional(),
+  }),
   run: async ({ statuses }, { db }) => ({
     projects: await selectProjectsForAgents(db, { statuses }),
   }),

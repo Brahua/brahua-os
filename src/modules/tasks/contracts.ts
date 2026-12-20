@@ -22,7 +22,7 @@
 //
 // (The progress source for `projects` lives in progress-source.ts, T5.)
 import "server-only";
-import { and, count, desc, eq, gte, isNotNull, isNull, lte, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, isNotNull, isNull, lte, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { requireOwner } from "@/lib/auth";
@@ -313,14 +313,22 @@ export async function selectTasksForAgents(
   db: Database,
   filter: TasksForAgentsFilter,
 ): Promise<{ tasks: TaskForAgents[]; hasMore: boolean }> {
+  // Precedence: `doneSince` reads done tasks only; the inbox and `dueBefore` are pending work
+  // (whatever `includeDone` says); otherwise pending unless `includeDone`.
   const conditions: (SQL | undefined)[] = [visibleTask];
   if (filter.doneSince) conditions.push(gte(tasks.doneAt, filter.doneSince));
-  else if (!filter.includeDone) conditions.push(isNull(tasks.doneAt));
+  else if (!filter.includeDone || filter.inbox || filter.dueBefore) {
+    conditions.push(isNull(tasks.doneAt));
+  }
   if (filter.inbox) conditions.push(isNull(tasks.lifeAreaId), isNull(tasks.projectId));
   if (filter.projectId) conditions.push(eq(tasks.projectId, filter.projectId));
   if (filter.dueBefore) conditions.push(lte(tasks.dueDate, filter.dueBefore));
+  const order = filter.dueBefore
+    ? // What is due: the soonest first.
+      [asc(tasks.dueDate), desc(tasks.createdAt), desc(tasks.id)]
+    : [desc(tasks.createdAt), desc(tasks.id)];
   const rows = await selectItems(db, and(...conditions))
-    .orderBy(desc(tasks.createdAt), desc(tasks.id))
+    .orderBy(...order)
     .limit(filter.limit + 1)
     .offset(filter.offset);
   return {
