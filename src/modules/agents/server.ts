@@ -4,7 +4,7 @@
 // answered with a generic message.
 import { McpServer } from "@modelcontextprotocol/server";
 import { describeError } from "@/lib/describe-error";
-import type { AgentContext, AgentTool } from "./define-agent-tool";
+import { AgentToolError, type AgentContext, type AgentTool } from "./define-agent-tool";
 import { READ_SCOPE } from "./scopes";
 
 export const AGENT_SERVER_INFO = { name: "brahua-os", version: "1.0.0" };
@@ -28,6 +28,9 @@ export async function runAgentTool(
     const result = await tool.run(input as never, context);
     return { content: [{ type: "text", text: JSON.stringify(result) }] };
   } catch (error) {
+    if (error instanceof AgentToolError) {
+      return { isError: true, content: [{ type: "text", text: error.message }] };
+    }
     console.error(
       JSON.stringify({
         level: "error",

@@ -17,7 +17,6 @@ export function mcpResource(baseURL: string): string {
  */
 export const AGENT_SCOPES = [
   "brahua:read",
-  "brahua:tasks.create",
   "brahua:proposals.write",
   "brahua:status.write",
 ] as const;

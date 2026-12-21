@@ -41,9 +41,9 @@ describe("consent copy", () => {
 
   test("lines follow the requested order, skip identity scopes and keep unknown ones visible", () => {
     expect(
-      consentScopeLines(["openid", "brahua:tasks.create", "offline_access", "brahua:read"]),
+      consentScopeLines(["openid", "brahua:proposals.write", "offline_access", "brahua:read"]),
     ).toEqual([
-      scopeLabel("brahua:tasks.create"),
+      scopeLabel("brahua:proposals.write"),
       expect.stringContaining("Seguir conectado"),
       scopeLabel("brahua:read"),
     ]);

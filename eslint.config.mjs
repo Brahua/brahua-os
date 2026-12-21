@@ -785,6 +785,34 @@ const moduleBoundaries = [
       ],
     },
   },
+  {
+    // The tools (`agents/mcp`) never query the database themselves: they pass `db` to a contract or
+    // to agents' own data layer (proposals.ts). So a tool can't read finance or any table with a raw
+    // query that the import rules above can't see (security review of A3, M2). The design-system
+    // entries are repeated because this rule replaces the global one for these files.
+    files: ["src/modules/agents/mcp/**/*.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...designTokensOnly.rules["no-restricted-syntax"].slice(1),
+        {
+          selector: "ImportDeclaration[source.value=/^drizzle-orm/]",
+          message:
+            "Las herramientas de `agents` no consultan la base: usan un contrato o proposals.ts.",
+        },
+        {
+          selector: "ImportExpression",
+          message: "Sin imports dinámicos en las herramientas de `agents` (los revisa ESLint).",
+        },
+        {
+          selector:
+            "MemberExpression[object.name='db'], MemberExpression[object.property.name='db']",
+          message:
+            "Las herramientas de `agents` no consultan la base: usan un contrato o proposals.ts.",
+        },
+      ],
+    },
+  },
 ];
 
 const eslintConfig = defineConfig([

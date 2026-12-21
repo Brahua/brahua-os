@@ -30,3 +30,14 @@ export function defineAgentTool<Input extends z.ZodObject>(
 ): AgentTool<Input> {
   return tool;
 }
+
+/**
+ * A refusal the agent should read (the daily cap, a proposal that is not its own). Its message is
+ * written by us, never built from input or from a database error, so it is safe to return.
+ */
+export class AgentToolError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "AgentToolError";
+  }
+}

@@ -1,6 +1,7 @@
 import { attachDatabasePool } from "@vercel/functions";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
+import * as agentsSchema from "@/modules/agents/db/schema";
 import * as coreSchema from "@/modules/core/db/schema";
 import * as financeSchema from "@/modules/finance/db/schema";
 import * as goalsSchema from "@/modules/goals/db/schema";
@@ -29,6 +30,7 @@ export const schema = {
   ...learningSchema,
   ...notesSchema,
   ...healthSchema,
+  ...agentsSchema,
 };
 
 export type Database = NodePgDatabase<typeof schema> & { $client: Pool };

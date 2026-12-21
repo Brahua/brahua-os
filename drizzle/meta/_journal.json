@@ -232,6 +232,13 @@
       "when": 1797803084064,
       "tag": "0032_auth_oauth",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797872901608,
+      "tag": "0033_agents_proposals",
+      "breakpoints": true
     }
   ]
 }

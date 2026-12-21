@@ -36,11 +36,11 @@ describe("runAgentTool", () => {
 
   test("a token without the tool's scope never runs it", async () => {
     const run = vi.fn();
-    const tool = { ...echo, scope: "brahua:tasks.create" as const, run };
+    const tool = { ...echo, scope: "brahua:proposals.write" as const, run };
     const result = await runAgentTool(tool, { text: "x" }, context(["brahua:read"]));
     expect(result).toEqual({
       isError: true,
-      content: [{ type: "text", text: missingScopeMessage("brahua:tasks.create") }],
+      content: [{ type: "text", text: missingScopeMessage("brahua:proposals.write") }],
     });
     expect(run).not.toHaveBeenCalled();
   });
@@ -82,5 +82,23 @@ describe("agentFromClaims", () => {
       clientId: "",
       scopes: new Set(),
     });
+  });
+});
+
+describe("AgentToolError", () => {
+  test("its own message reaches the agent, unlogged; any other error stays generic", async () => {
+    const { AgentToolError } = await import("@/modules/agents/define-agent-tool");
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const refusing = defineAgentTool({
+      ...echo,
+      run: async () => {
+        throw new AgentToolError("Ya dejaste 10 propuestas hoy.");
+      },
+    });
+    expect(await runAgentTool(refusing, { text: "x" }, context(["brahua:read"]))).toEqual({
+      isError: true,
+      content: [{ type: "text", text: "Ya dejaste 10 propuestas hoy." }],
+    });
+    expect(log).not.toHaveBeenCalled();
   });
 });

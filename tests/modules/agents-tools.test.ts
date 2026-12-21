@@ -12,7 +12,7 @@ const byName = new Map(AGENT_TOOLS.map((tool) => [tool.name, tool]));
 const parse = (name: string, input: unknown) => byName.get(name)!.input.safeParse(input).success;
 
 describe("AGENT_TOOLS", () => {
-  test("are the spec's reads (list_my_proposals arrives with proposals, A4)", () => {
+  test("are the spec's tools (v1.1: no create_task, brand work lives in Linear)", () => {
     expect([...byName.keys()].sort()).toEqual(
       [
         "get_health_summary",
@@ -21,6 +21,10 @@ describe("AGENT_TOOLS", () => {
         "list_goals",
         "list_habits",
         "list_household",
+        "list_my_proposals",
+        "create_proposal",
+        "withdraw_proposal",
+        "set_status",
         "list_learning",
         "list_projects",
         "list_tasks",
@@ -30,9 +34,14 @@ describe("AGENT_TOOLS", () => {
     expect(byName.size).toBe(AGENT_TOOLS.length);
   });
 
-  test("every read needs brahua:read and none mentions finance", () => {
+  test("each tool needs its spec scope and none mentions finance", () => {
+    const writes: Record<string, string> = {
+      create_proposal: "brahua:proposals.write",
+      withdraw_proposal: "brahua:proposals.write",
+      set_status: "brahua:status.write",
+    };
     for (const tool of AGENT_TOOLS) {
-      expect(tool.scope, tool.name).toBe("brahua:read");
+      expect(tool.scope, tool.name).toBe(writes[tool.name] ?? "brahua:read");
       expect(`${tool.name} ${tool.title} ${tool.description}`, tool.name).not.toMatch(
         /financ|payment|expense|pago|gasto|monto/i,
       );
@@ -100,5 +109,43 @@ describe("tool inputs", () => {
     ]) {
       expect(parse(name, {}), name).toBe(true);
     }
+  });
+
+  test("the writes are signed by a known agent and bound their texts", () => {
+    const base = {
+      agent: "lab",
+      title: "Pausar pet-care",
+      body: "Contexto\n\n- uno",
+      recommendation: "Pausar",
+    };
+    expect(parse("create_proposal", base)).toBe(true);
+    expect(byName.get("create_proposal")!.input.parse(base)).toMatchObject({ options: [] });
+    expect(parse("create_proposal", { ...base, agent: "jarvis" })).toBe(false);
+    expect(parse("create_proposal", { ...base, agent: undefined })).toBe(false);
+    expect(parse("create_proposal", { ...base, title: "x".repeat(121) })).toBe(false);
+    expect(parse("create_proposal", { ...base, title: "con\u200Bespacio" })).toBe(false);
+    expect(parse("create_proposal", { ...base, body: "nulo \u0000" })).toBe(false);
+    expect(parse("create_proposal", { ...base, options: ["a", "b", "c", "d"] })).toBe(false);
+    expect(parse("create_proposal", { ...base, options: ["x".repeat(201)] })).toBe(false);
+    expect(parse("create_proposal", { ...base, ifNotDone: " " })).toBe(false);
+    // Markdown keeps its line breaks; a title is normalized like names.
+    expect(
+      byName.get("create_proposal")!.input.parse({ ...base, title: "  Pausar   pet-care " }),
+    ).toMatchObject({ title: "Pausar pet-care", body: "Contexto\n\n- uno" });
+
+    expect(
+      parse("withdraw_proposal", { agent: "music", id: "00000000-0000-4000-8000-000000000000" }),
+    ).toBe(true);
+    expect(parse("withdraw_proposal", { agent: "music", id: "1" })).toBe(false);
+    expect(parse("list_my_proposals", { agent: "lab", status: "approved" })).toBe(true);
+    expect(parse("list_my_proposals", { agent: "lab", limit: 51 })).toBe(false);
+    expect(parse("list_my_proposals", {})).toBe(false);
+    expect(parse("set_status", { agent: "alimentacion", state: "working", activity: "menú" })).toBe(
+      true,
+    );
+    expect(parse("set_status", { agent: "lab", state: "sleeping" })).toBe(false);
+    expect(parse("set_status", { agent: "lab", state: "working", activity: "x".repeat(81) })).toBe(
+      false,
+    );
   });
 });
