@@ -294,6 +294,50 @@ describe("agents OAuth (A2)", () => {
     expect(after.status).toBe(400);
   });
 
+  test("pnpm auth:owner (recovery) disconnects every agent: consent and refresh token", async () => {
+    const { verifier, challenge } = pkce();
+    const { code } = await getCode(challenge);
+    const issued = (await (
+      await token({
+        grant_type: "authorization_code",
+        code,
+        redirect_uri: REDIRECT_URI,
+        code_verifier: verifier,
+      })
+    ).json()) as { refresh_token: string };
+    // Positive control: until the recovery, the refresh token works.
+    const refreshed = await token({
+      grant_type: "refresh_token",
+      refresh_token: issued.refresh_token,
+    });
+    expect(refreshed.status).toBe(200);
+    const { refresh_token: current } = (await refreshed.json()) as { refresh_token: string };
+
+    const result = await upsertOwner(testDb, { email: OWNER, password: "a brand new password" });
+
+    expect(result.revokedAgents).toBe(1);
+    expect(await testDb.$count(authOauthConsents)).toBe(0);
+    expect(await testDb.$count(authOauthRefreshTokens)).toBe(0);
+    const after = await token({ grant_type: "refresh_token", refresh_token: current });
+    expect(after.status).toBe(400);
+  });
+
+  test("a code issued before the recovery cannot be exchanged after it", async () => {
+    const { verifier, challenge } = pkce();
+    const { code } = await getCode(challenge);
+
+    await upsertOwner(testDb, { email: OWNER, password: "a brand new password" });
+
+    const response = await token({
+      grant_type: "authorization_code",
+      code,
+      redirect_uri: REDIRECT_URI,
+      code_verifier: verifier,
+    });
+    expect(response.status).toBe(400);
+    expect(await testDb.$count(authOauthRefreshTokens)).toBe(0);
+  });
+
   test("revoking with nothing connected is a no-op, not an error", async () => {
     const [owner] = await testDb.select({ id: authUsers.id }).from(authUsers);
     await expect(revokeAgentAccess(testDb, owner.id, CLIENT_ID)).resolves.toBeUndefined();

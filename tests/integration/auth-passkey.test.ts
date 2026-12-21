@@ -422,7 +422,12 @@ describe("recovery (pnpm auth:owner)", () => {
 
     const result = await upsertOwner(testDb, { email: OWNER, password: "a brand new password" });
 
-    expect(result).toEqual({ created: false, revokedSessions: 0, revokedPasskeys: 1 });
+    expect(result).toEqual({
+      created: false,
+      revokedSessions: 0,
+      revokedPasskeys: 1,
+      revokedAgents: 0,
+    });
     expect(await testDb.$count(authPasskeys)).toBe(0);
     await expectError(await signInWithPasskey(authenticator), 401, "PASSKEY_NOT_FOUND");
   });
