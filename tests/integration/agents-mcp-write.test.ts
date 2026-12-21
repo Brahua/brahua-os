@@ -12,6 +12,7 @@ import { agentEvents, agentProposals, agentStatus } from "@/modules/agents/db/sc
 import { PROPOSAL_QUOTA_MESSAGE } from "@/modules/agents/mcp/create-proposal";
 import { NOT_WITHDRAWABLE_MESSAGE } from "@/modules/agents/mcp/withdraw-proposal";
 import { missingScopeMessage } from "@/modules/agents/server";
+import { grantConsent } from "./agent-consent";
 import { testDb } from "./test-db";
 
 vi.mock("server-only", () => ({}));
@@ -38,7 +39,9 @@ let now = new Date("2026-12-16T15:00:00Z");
 let auth: Auth;
 let handler: (request: Request) => Promise<Response>;
 
-beforeEach(() => {
+beforeEach(async () => {
+  await grantConsent(testDb, CLAUDE_CODE);
+  await grantConsent(testDb, OTHER_CLIENT);
   now = new Date("2026-12-16T15:00:00Z");
   auth = createAuth(testDb, resolveAuthEnv(ENV));
   handler = createAgentsMcpHandler({ auth, db: testDb, baseURL: BASE_URL, now: () => now });

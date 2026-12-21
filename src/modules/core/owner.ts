@@ -79,13 +79,16 @@ export async function upsertOwner(
       .where(eq(authPasskeys.userId, user.id))
       .returning({ id: authPasskeys.id });
     // The same goes for the agents: their refresh tokens outlive the sessions on purpose, so they
-    // are deleted here (access tokens first, they reference them) with the consents. The JWT access
-    // tokens already issued are not stored: they expire on their own (≤ 1 h).
-    await tx.delete(authOauthAccessTokens).where(eq(authOauthAccessTokens.userId, user.id));
-    await tx.delete(authOauthRefreshTokens).where(eq(authOauthRefreshTokens.userId, user.id));
+    // are deleted here (access tokens first, they reference them) with the consents. Every user's,
+    // not just this one's: the app has one owner, and a recovery under a new OWNER_EMAIL must not
+    // leave the previous user's agents connected. The JWT access tokens already issued stop working
+    // too, because /api/mcp requires a consent on every request.
+    // Sessions are deleted above, before the refresh tokens: a refresh in flight copies its
+    // session_id, so its new token either lands in time to be deleted or fails the foreign key.
+    await tx.delete(authOauthAccessTokens);
+    await tx.delete(authOauthRefreshTokens);
     const revokedAgents = await tx
       .delete(authOauthConsents)
-      .where(eq(authOauthConsents.userId, user.id))
       .returning({ id: authOauthConsents.id });
     return {
       created,

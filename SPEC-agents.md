@@ -23,7 +23,7 @@ Que mis **agentes de IA** (los de `brahua-agents`: Lab, Music, Alimentación…)
 3. Lab crea la tarea «Escribir la spec del MCP» en el equipo **LAB de Linear**. Cuando hago el PR que la menciona, Linear la mueve sola; Lab ve el avance real sin que yo actualice nada.
 4. Lab propone «Pausar pet-care: se solapa con Paw Tracker». Me llega «Lab dejó una propuesta: Pausar pet-care» por mi canal de avisos, Hoy muestra «1 propuesta esperando» y en `/agents` leo el contexto, las opciones y la recomendación. Toco **Aprobar** con una nota. La próxima vez que Lab trabaja, lee mi respuesta.
 5. En `/agents` veo a Lab «Trabajando · revisión semanal», a Music «Libre · hace 3 días» y el historial de lo que cada uno hizo.
-6. En Ajustes → Agentes veo qué agentes tienen acceso y desde cuándo. Revoco a Music: en ≤ 1 h (lo que dura su token de acceso) sus llamadas fallan y tiene que volver a pedir permiso.
+6. En Ajustes → Agentes veo qué agentes tienen acceso y desde cuándo. Revoco a Music: sus llamadas fallan desde ese momento y tiene que volver a pedir permiso.
 7. Un agente sin sesión, o con un token de otra app, recibe un 401 y no ve nada.
 
 ## Decisiones
@@ -46,7 +46,7 @@ Que mis **agentes de IA** (los de `brahua-agents`: Lab, Music, Alimentación…)
 | Servidor de autorización | Plugin `@better-auth/mcp` (`mcp({ loginPage, consentPage, resource })`) sobre la instancia de Better Auth que ya existe, más `jwt()`. Implementa OAuth 2.1, metadatos de recurso protegido (RFC 9728) y el reto 401 que esperan los clientes MCP. **No** se registra `oauthProvider()` aparte (lo prohíbe la doc). |
 | Registro de clientes | `@better-auth/cimd` (Client ID Metadata Document, perfil `mcp-2026-07-28`): el cliente se identifica con una URL y no hace falta registro dinámico abierto. |
 | Ruta MCP | `src/app/api/mcp/route.ts`: `createMcpHandler` de `@modelcontextprotocol/server` (SDK v2), envuelto en `requireMcpAuth(auth, …, { resource })`. Solo `POST`; un servidor nuevo por petición (sin estado, encaja con Vercel). |
-| Tokens | Acceso 1 h y refresco 30 días (los valores por defecto). Al revocar, el refresco deja de valer y el acceso caduca en ≤ 1 h. |
+| Tokens | Acceso 1 h y refresco 30 días (los valores por defecto). Al revocar, el refresco deja de valer y el acceso se corta al instante: `/api/mcp` exige en cada petición que el consentimiento siga vigente y usa solo los alcances que este aún da (2026-12-21). |
 | Versión de Better Auth | Hay que **subir `better-auth` y `@better-auth/passkey` de 1.7.6 a ≥ 1.7.31** (peer de `@better-auth/mcp` y `@better-auth/cimd`). Toca auth: va en su propio corte, con `security-auditor` y el login con passkey comprobado en el iPhone. |
 
 **Autónomas, para revisar con el owner** (opción conservadora):
@@ -184,7 +184,7 @@ export const createProposalTool = defineAgentTool({
 1. Lab, desde Claude Code, se conecta con OAuth y passkey y lista mis proyectos activos reales.
 2. Lab crea una tarea en el equipo LAB de Linear y la ve en su siguiente lectura; nunca crea tareas en brahua-os.
 3. Una propuesta de Lab genera exactamente un aviso, aparece en Hoy y en `/agents`, y mi decisión con nota vuelve a Lab por `list_my_proposals`.
-4. Ninguna herramienta devuelve datos de finanzas; sin token → 401, sin alcance → 403, revocado → falla en ≤ 1 h.
+4. Ninguna herramienta devuelve datos de finanzas; sin token → 401, sin alcance → 403, revocado → falla al instante.
 5. El login con contraseña y con passkey sigue funcionando en el computador y en el iPhone después de A1.
 
 ## Preguntas abiertas
