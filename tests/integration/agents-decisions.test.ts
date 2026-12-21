@@ -141,6 +141,16 @@ describe("undoDecision", () => {
     ).toBe(false);
   });
 
+  test("expires 24 h after the decision (positive control: just before)", async () => {
+    const day = 24 * 60 * 60 * 1000;
+    const id = await insertProposal();
+    const stamp = (await decideProposal(testDb, { id, decision: "approved", note: null }, NOW))!;
+    expect(await undoDecision(testDb, stamp, new Date(NOW.getTime() + day))).toBe(false);
+    expect((await read(id)).status).toBe("approved");
+    expect(await undoDecision(testDb, stamp, new Date(NOW.getTime() + day - 1000))).toBe(true);
+    expect((await read(id)).status).toBe("pending");
+  });
+
   test("an undo twice reverts once", async () => {
     const id = await insertProposal();
     const stamp = (await decideProposal(testDb, { id, decision: "rejected", note: null }, NOW))!;

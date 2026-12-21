@@ -36,17 +36,22 @@ export function AgentsScreen(props: AgentsScreenProps) {
 }
 
 const INBOX_HEADING_ID = "agents-inbox-heading";
+const INBOX_ROW = '[data-proposal-status="pending"]';
 
 /** Moves focus to a proposal's row once it is on screen, or to the inbox heading. */
 function focusProposal(id: string | null) {
-  const row = id ? document.querySelector<HTMLElement>(`[data-proposal-id="${id}"]`) : null;
+  // Only the inbox: the same id may still be in the history list, about to unmount.
+  const row = id
+    ? document.querySelector<HTMLElement>(`${INBOX_ROW}[data-proposal-id="${id}"]`)
+    : null;
   (row ?? document.getElementById(INBOX_HEADING_ID))?.focus();
 }
 
 /** Waits a few frames for a proposal's row to render (after a refresh), then focuses it. */
 function focusWhenShown(id: string, framesLeft = 30) {
   requestAnimationFrame(() => {
-    if (document.querySelector(`[data-proposal-id="${id}"]`) || framesLeft === 0) focusProposal(id);
+    if (document.querySelector(`${INBOX_ROW}[data-proposal-id="${id}"]`) || framesLeft === 0)
+      focusProposal(id);
     else focusWhenShown(id, framesLeft - 1);
   });
 }
@@ -59,7 +64,12 @@ function AgentsContent({ agents, pending, history }: AgentsScreenProps) {
   const focusAfterClose = useRef<string | null | undefined>(undefined);
   const isDesktop = useIsDesktop();
 
-  const proposal = [...pending, ...history].find((item) => item.id === openId) ?? null;
+  // The last version seen: a proposal that leaves both lists while open (deleted) still closes
+  // normally (exit animation, focus back) instead of unmounting the sheet.
+  const [lastSeen, setLastSeen] = useState<InboxProposal | null>(null);
+  const found = [...pending, ...history].find((item) => item.id === openId) ?? null;
+  if (found && found !== lastSeen) setLastSeen(found);
+  const proposal = found ?? (lastSeen?.id === openId ? lastSeen : null);
 
   function open(id: string) {
     focusAfterClose.current = undefined;
@@ -206,6 +216,7 @@ function ProposalRow({
     <ListRow
       onClick={() => onOpen(proposal.id)}
       data-proposal-id={proposal.id}
+      data-proposal-status={proposal.status}
       aria-haspopup="dialog"
       title={proposal.title}
       subtitle={COPY.signedBy(proposal.agent, formatProposalDate(proposal.createdAt))}
@@ -284,7 +295,7 @@ function DecisionForm({
   const [saving, setSaving] = useState<Decision | null>(null);
   const [, startTransition] = useTransition();
   const noteId = useId();
-  const tooLong = [...note.trim()].length > PROPOSAL_NOTE_MAX_LENGTH;
+  const tooLong = [...note.normalize("NFC").trim()].length > PROPOSAL_NOTE_MAX_LENGTH;
 
   function decide(decision: Decision) {
     // aria-disabled, never disabled (the key may have focus): this guard ignores the press.

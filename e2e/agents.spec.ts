@@ -25,8 +25,9 @@ test("approve and reject with a note; Deshacer puts the decision back @today-tas
   await openAgents(page);
 
   const strip = page.getByRole("region", { name: "Estado de los agentes" });
-  await expect(strip.getByRole("listitem").first()).toContainText("Trabajando");
-  await expect(strip.getByRole("listitem").first()).toContainText("Revisa Linear");
+  const lab = strip.getByRole("listitem").filter({ hasText: "Lab" });
+  await expect(lab).toContainText("Trabajando");
+  await expect(lab).toContainText("Revisa Linear");
 
   // Approve the first with a note.
   await page.getByRole("button", { name: /Pausar pet-care hasta enero/ }).click();
@@ -48,7 +49,10 @@ test("approve and reject with a note; Deshacer puts the decision back @today-tas
   await page.getByRole("button", { name: "Deshacer" }).click();
   await expect.poll(async () => (await readProposal(first))?.status).toBe("pending");
   expect(await readProposal(first)).toMatchObject({ ownerNote: null, decidedAt: null });
-  await expect(page.getByRole("list", { name: /Bandeja/ }).getByRole("button")).toHaveCount(2);
+  const inbox = page.getByRole("list", { name: /Bandeja/ });
+  await expect(inbox.getByRole("button")).toHaveCount(2);
+  // Focus goes to the row back in the inbox (not the one leaving the history).
+  await expect(inbox.getByRole("button", { name: /Pausar pet-care/ })).toBeFocused();
 
   // Reject the second with a note.
   await page.getByRole("button", { name: /Cambiar el plan de entreno/ }).click();
@@ -60,6 +64,13 @@ test("approve and reject with a note; Deshacer puts the decision back @today-tas
   await expect(sheet).toBeHidden();
   await expect.poll(async () => (await readProposal(second))?.status).toBe("rejected");
   expect((await readProposal(second))?.ownerNote).toBe("Ahora no");
+
+  // Approve the last one waiting: focus goes to the inbox heading.
+  await inbox.getByRole("button", { name: /Pausar pet-care/ }).click();
+  sheet = page.getByRole("dialog", { name: "Pausar pet-care hasta enero" });
+  await sheet.getByRole("button", { name: "Aprobar" }).click();
+  await expect(sheet).toBeHidden();
+  await expect(page.getByRole("heading", { level: 2, name: /Bandeja/ })).toBeFocused();
 
   await afterSaveSettled(page);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);

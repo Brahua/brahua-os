@@ -29,7 +29,7 @@ vi.mock("@/lib/owner-action", () => ({
 vi.mock("@/modules/agents/decisions", () => ({ decideProposal: vi.fn(), undoDecision: vi.fn() }));
 
 const ID = "0b7f3c1e-2a4d-4c5e-9f60-718293a4b5c6";
-const STAMP = { id: ID, decision: "approved" as const, decidedAt: "2026-12-21T15:00:00.123Z" };
+const STAMP = { id: ID, decision: "approved" as const, decidedAt: new Date().toISOString() };
 
 beforeEach(() => {
   vi.mocked(decideProposal).mockReset();
@@ -114,6 +114,15 @@ describe("undoProposalDecisionAction", () => {
       error: AGENTS_PAGE_COPY.changedMeanwhile,
     });
     expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  test("refuses an undo more than 24 h after the decision, without touching anything", async () => {
+    const decidedAt = new Date(Date.now() - 24 * 60 * 60 * 1000 - 1000).toISOString();
+    expect(await undoProposalDecisionAction({ ...STAMP, decidedAt })).toEqual({
+      ok: false,
+      error: AGENTS_PAGE_COPY.undoExpired,
+    });
+    expect(undoDecision).not.toHaveBeenCalled();
   });
 
   test.each([

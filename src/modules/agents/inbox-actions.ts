@@ -10,7 +10,7 @@ import { fail, ok, type ActionResult } from "@/lib/action-result";
 import { getDb } from "@/lib/db";
 import { ownerAction } from "@/lib/owner-action";
 import { HOME_PATH } from "@/lib/routes";
-import { AGENTS_PATH, PROPOSAL_NOTE_MAX_LENGTH } from "./agents-constants";
+import { AGENTS_PATH, DECISION_UNDO_WINDOW_MS, PROPOSAL_NOTE_MAX_LENGTH } from "./agents-constants";
 import { AGENTS_PAGE_COPY } from "./agents-copy";
 import { decideProposal, undoDecision, type DecisionStamp } from "./decisions";
 
@@ -57,7 +57,11 @@ const decide = ownerAction(
 const undo = ownerAction(
   undoInput,
   async (data): Promise<ActionResult<null>> => {
-    const undone = await undoDecision(getDb(), data, new Date());
+    const now = new Date();
+    if (now.getTime() - new Date(data.decidedAt).getTime() >= DECISION_UNDO_WINDOW_MS) {
+      return fail(AGENTS_PAGE_COPY.undoExpired);
+    }
+    const undone = await undoDecision(getDb(), data, now);
     if (!undone) return fail(AGENTS_PAGE_COPY.changedMeanwhile);
     refresh();
     return ok(null);

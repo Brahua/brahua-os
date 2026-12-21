@@ -286,6 +286,14 @@ function linkedTaskState(
   return { name: view.name, done: resolved?.done ?? null, gone: false };
 }
 
+/** The plain text of rendered children (formatted link text: `[**x**](url)` reads «x»). */
+function nodeText(node: ReactNode): string {
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (Array.isArray(node)) return node.map(nodeText).join("");
+  if (isValidElement<{ children?: ReactNode }>(node)) return nodeText(node.props.children);
+  return "";
+}
+
 /** Links followed by their address (`showLinkUrls`); note links and unsafe ones stay as they are. */
 const LINK_URL_COMPONENTS: Partial<Components> = {
   a(props) {
@@ -297,12 +305,26 @@ const LINK_URL_COMPONENTS: Partial<Components> = {
     const kind = href && noteLink === undefined ? linkKind(href) : null;
     if (!href || (kind !== "external" && kind !== "mailto")) return link;
     const address = kind === "mailto" ? href.slice("mailto:".length) : href;
-    const text = Children.toArray(children).join("");
+    const text = nodeText(children);
     if (text === href || text === address) return link;
     return (
       <>
         {link}
         <span className="bo-md-link-url"> ({address})</span>
+      </>
+    );
+  },
+  /** An image is a link to its file: its address shows too (its alt text could claim anything). */
+  img(props) {
+    const image = BASE_COMPONENTS.img
+      ? (BASE_COMPONENTS.img as (p: typeof props) => ReactNode)(props)
+      : null;
+    const { src } = props;
+    if (typeof src !== "string" || !isExternalHref(src)) return image;
+    return (
+      <>
+        {image}
+        <span className="bo-md-link-url"> ({src})</span>
       </>
     );
   },

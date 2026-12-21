@@ -38,7 +38,8 @@ export function clearAgents() {
 export const test = tasksTest.extend<{ agentsData: void }>({
   agentsData: [
     async ({ todayTasksLock }, provide) => {
-      // Lock order: the (shared) tasks lock first.
+      // Lock order: the (shared) tasks lock first. Only a dependency: naming the fixture makes
+      // Playwright set it up before this one; its value is unused.
       void todayTasksLock;
       const client = new Client({ connectionString: testDatabaseUrl() });
       await client.connect();

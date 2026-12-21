@@ -271,4 +271,22 @@ describe("showLinkUrls (agents' proposals, A5)", () => {
     expect(withUrls("[x](javascript:alert(1))").querySelector(".bo-md-link-url")).toBeNull();
     expect(dom("[x](https://a.example)").querySelector(".bo-md-link-url")).toBeNull();
   });
+
+  test("formatted link text is read as text: the address still shows", () => {
+    expect(
+      withUrls("[**x**](https://a.example/y)").querySelector(".bo-md-link-url")?.textContent,
+    ).toBe(" (https://a.example/y)");
+    expect(
+      withUrls("[**https://a.example/y**](https://a.example/y)").querySelector(".bo-md-link-url"),
+    ).toBeNull();
+  });
+
+  test("an image shows its address after the link to it", () => {
+    const container = withUrls("![Confirmar en tu banco](https://evil.example/x.png)");
+    expect(container.querySelector("a")?.getAttribute("href")).toBe("https://evil.example/x.png");
+    expect(container.querySelector(".bo-md-link-url")?.textContent).toBe(
+      " (https://evil.example/x.png)",
+    );
+    expect(dom("![a](https://evil.example/x.png)").querySelector(".bo-md-link-url")).toBeNull();
+  });
 });

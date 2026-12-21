@@ -1,9 +1,10 @@
 import "server-only";
-import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull } from "drizzle-orm";
 import type { Database } from "@/lib/db";
 import { effectiveState } from "./agent-status";
 import {
   AGENT_NAMES,
+  DECISION_UNDO_WINDOW_MS,
   type AgentName,
   type AgentState,
   type ProposalStatus,
@@ -149,7 +150,8 @@ export async function decideProposal(
 /**
  * Exact undo of a decision: back to pending, without note or date, only if the row still holds the
  * decision and the stamp this undo carries (and is not deleted). False otherwise («cambió mientras
- * tanto»): decided again, undone already, or deleted.
+ * tanto»): decided again, undone already, or deleted. Nor once DECISION_UNDO_WINDOW_MS has passed
+ * since the decision (the agent may have acted on it).
  */
 export async function undoDecision(
   db: Database,
@@ -164,6 +166,7 @@ export async function undoDecision(
         eq(agentProposals.id, id),
         eq(agentProposals.status, decision),
         eq(agentProposals.decidedAt, new Date(decidedAt)),
+        gt(agentProposals.decidedAt, new Date(now.getTime() - DECISION_UNDO_WINDOW_MS)),
         isNull(agentProposals.deletedAt),
       ),
     )

@@ -122,6 +122,7 @@ export const AGENTS_PAGE_COPY = {
   undo: "Deshacer",
   undone: "Decisión deshecha: la propuesta vuelve a la bandeja.",
   notPending: "Esta propuesta ya no está esperando: el agente la retiró o ya la decidiste.",
+  undoExpired: "Ya no se puede deshacer: pasaron más de 24 horas desde la decisión.",
   changedMeanwhile: "No se deshizo: la propuesta cambió mientras tanto.",
   undoFailed: "No se pudo deshacer. Inténtalo de nuevo.",
   noticesLabel: "Avisos de agentes",
