@@ -1,13 +1,13 @@
 # Spec: agents
 
-> Módulo `agents` del [mapa de capacidades](CAPABILITY-MAP.md) · Depende de `core`, `tasks` y `reminders` · Lee de `projects`, `goals`, `learning`, `notes`, `habits`, `health` y `household` · Estado: **APROBADA v1.1** (2026-12-21; v1.0 el 2026-12-20). v1.1: el trabajo de las marcas vive en **Linear**, no en brahua-os.
+> Módulo `agents` del [mapa de capacidades](CAPABILITY-MAP.md) · Depende de `core`, `tasks` y `reminders` · Lee de `projects`, `goals`, `learning`, `notes`, `habits`, `health` y `household` · Estado: **APROBADA v1.2** (2026-12-21; v1.0 el 2026-12-20). v1.1: el trabajo de las marcas vive en **Linear**, no en brahua-os. v1.2: en Linear hay un solo equipo (**Brahua**) y una iniciativa por marca, no un equipo por marca.
 
 ## Objetivo
 
 Que mis **agentes de IA** (los de `brahua-agents`: Lab, Music, Alimentación…) trabajen **sobre los datos reales de brahua-os** en vez de sobre archivos sueltos, y que yo decida lo importante desde la app.
 
 - **Dos fuentes, dos papeles:**
-  - **Linear** (equipos **LAB** y **MUSIC**) es donde vive el trabajo de las marcas: proyectos de software, sets, lanzamientos y sus tareas. Los agentes lo usan con el **MCP oficial de Linear** (`https://mcp.linear.app/mcp`), conectado directamente desde Claude Code; brahua-os no guarda llaves de Linear ni lo llama.
+  - **Linear** (equipo **Brahua**, iniciativas **BRAHUA LAB** y **BRAHUA MUSIC**) es donde vive el trabajo de las marcas: proyectos de software, sets, lanzamientos y sus tareas. Los agentes lo usan con el **MCP oficial de Linear** (`https://mcp.linear.app/mcp`), conectado directamente desde Claude Code; brahua-os no guarda llaves de Linear ni lo llama.
   - **brahua-os** es mi vida (salud, hábitos, metas, hogar, aprendizaje, notas). Los agentes lo leen como **contexto** (cuánto tiempo y energía tengo, qué me comprometí esta semana), no como su inventario.
 - **Servidor MCP** en `https://os.brahua.com/api/mcp`: los agentes leen proyectos, tareas, metas, aprendizaje, notas, hábitos, salud y hogar, y escriben solo por dos caminos: **dejar una propuesta** o **informar su estado**. No crean tareas en brahua-os.
 - **Login OAuth:** cada agente se conecta iniciando sesión como owner y aceptando una pantalla de consentimiento. Revocable desde Ajustes.
@@ -19,8 +19,8 @@ Que mis **agentes de IA** (los de `brahua-agents`: Lab, Music, Alimentación…)
 ### Historias de usuario
 
 1. En la terminal ejecuto `claude --agent lab` dentro de `brahua-agents`. La primera vez, Claude Code abre el navegador en `os.brahua.com`; entro con mi passkey, veo «**Lab** quiere leer tus proyectos, tareas… y crear tareas y propuestas» y acepto. Desde ahí, Lab se conecta solo.
-2. Le pido a Lab la revisión semanal. Lee los proyectos y tareas del equipo LAB en Linear, el estado de los repos, y de brahua-os mi semana (metas, hábitos, lo que vence) como contexto, y me responde con datos reales, no con un archivo desactualizado.
-3. Lab crea la tarea «Escribir la spec del MCP» en el equipo **LAB de Linear**. Cuando hago el PR que la menciona, Linear la mueve sola; Lab ve el avance real sin que yo actualice nada.
+2. Le pido a Lab la revisión semanal. Lee los proyectos y tareas de la iniciativa BRAHUA LAB en Linear, el estado de los repos, y de brahua-os mi semana (metas, hábitos, lo que vence) como contexto, y me responde con datos reales, no con un archivo desactualizado.
+3. Lab crea la tarea «Escribir la spec del MCP» en Linear, en un proyecto de la iniciativa **BRAHUA LAB**. Cuando hago el PR que la menciona, Linear la mueve sola; Lab ve el avance real sin que yo actualice nada.
 4. Lab propone «Pausar pet-care: se solapa con Paw Tracker». Me llega «Lab dejó una propuesta: Pausar pet-care» por mi canal de avisos, Hoy muestra «1 propuesta esperando» y en `/agents` leo el contexto, las opciones y la recomendación. Toco **Aprobar** con una nota. La próxima vez que Lab trabaja, lee mi respuesta.
 5. En `/agents` veo a Lab «Trabajando · revisión semanal», a Music «Libre · hace 3 días» y el historial de lo que cada uno hizo.
 6. En Ajustes → Agentes veo qué agentes tienen acceso y desde cuándo. Revoco a Music: sus llamadas fallan desde ese momento y tiene que volver a pedir permiso.
@@ -32,10 +32,10 @@ Que mis **agentes de IA** (los de `brahua-agents`: Lab, Music, Alimentación…)
 
 | Tema | Decisión |
 |---|---|
-| Dónde viven las tareas | **Cambió el 2026-12-21:** el trabajo de BRAHUA LAB y BRAHUA MUSIC vive en **Linear** (un equipo por marca, plan gratis: 2 equipos y 250 tareas; se pasa a Basic si se llena). No son áreas de vida y no se fuerzan en brahua-os. brahua-os queda como contexto de mi vida. Se descartaron YouTrack (interfaz), Plane y GitHub Projects (no sirve para Music). |
+| Dónde viven las tareas | **Cambió el 2026-12-21:** el trabajo de BRAHUA LAB y BRAHUA MUSIC vive en **Linear** (un solo equipo, Brahua, con una iniciativa por marca; plan gratis: 250 tareas; se pasa a Basic si se llena). No son áreas de vida y no se fuerzan en brahua-os. brahua-os queda como contexto de mi vida. Se descartaron YouTrack (interfaz), Plane y GitHub Projects (no sirve para Music). |
 | Lectura | Proyectos, tareas, metas, aprendizaje, notas, hábitos, salud y hogar. **Finanzas no.** |
 | Acceso | **OAuth** (no llaves estáticas). |
-| Escritura sin aprobación | Crear tareas **en Linear**, en el equipo de su marca (Lab en LAB, Music en MUSIC). En brahua-os, todo es una propuesta. |
+| Escritura sin aprobación | Crear tareas **en Linear**, en un proyecto de la iniciativa de su marca (Lab en BRAHUA LAB, Music en BRAHUA MUSIC). En brahua-os, todo es una propuesta. |
 | Avisos de propuestas | Hoy, página `/agents` y push o Telegram (canal elegido en `reminders`). |
 | Autonomía | Autónomo hasta el Checkpoint final, como `goals` y `finance`. |
 
@@ -55,7 +55,7 @@ Que mis **agentes de IA** (los de `brahua-agents`: Lab, Music, Alimentación…)
 |---|---|
 | Alcances (scopes) | `brahua:read` (lectura de los módulos permitidos), `brahua:proposals.write`, `brahua:status.write`. `brahua:tasks.create` (en producción desde A2) se retira en A4: ninguna herramienta crea tareas en brahua-os. La pantalla de consentimiento los muestra en español. Finanzas no tiene alcance: no existe herramienta que la lea. |
 | Identidad del agente | Todos los agentes de Claude Code comparten un cliente OAuth (`https://claude.ai/oauth/claude-code-client-metadata`, visto en A3): un solo consentimiento y un «Revocar» que corta a todos. Cada escritura lleva un **`agent`** de una lista cerrada (`lab`, `music`, `alimentacion`) que se guarda junto al `client_id`. Ese nombre es **autodeclarado**: sirve para mostrar quién hizo qué, nunca para autorizar, y los topes cuentan por cliente. |
-| Linear | Cada agente se conecta a Linear con el MCP oficial, desde Claude Code, con mi cuenta. Puede **crear** tareas y comentar en el equipo de su marca; **preguntar primero** para cerrar, mover de equipo o editar tareas que no creó; **nunca** borrar. Estas reglas viven en los perfiles de `brahua-agents` (Linear no da permisos por agente). |
+| Linear | Cada agente se conecta a Linear con el MCP oficial, desde Claude Code, con mi cuenta. Puede **crear** tareas y comentar en la iniciativa de su marca, sin tocar la otra; **preguntar primero** para cerrar, mover o editar tareas que no creó; **nunca** borrar. Estas reglas viven en los perfiles de `brahua-agents` (Linear no da permisos por agente). |
 | Propuesta | Título (≤ 120), contexto, opciones (≤ 3), recomendación y «qué pasa si no se hace», en Markdown (renderizado con `react-markdown` + `rehype-sanitize`, que ya están). Estados: `pending → approved | rejected | withdrawn`. Aprobar **no ejecuta nada**: el agente lee la respuesta y actúa en su siguiente sesión. |
 | Estado del agente | `working | waiting | idle`, con una línea de «qué hace» (≤ 80) y `last_seen_at`. Pasa a `idle` solo si no informa nada en 30 min (calculado al leer, sin cron). |
 | Avisos | `agents` registra una fuente en `reminders` (`registerReminderSource`): «Lab dejó una propuesta: …», deduplicada por propuesta. Sin montos ni datos sensibles en el texto. |
@@ -177,12 +177,12 @@ export const createProposalTool = defineAgentTool({
 3. **A3 · MCP de lectura:** ruta protegida y las herramientas de lectura. **Hito:** Lab conectado desde Claude Code.
 4. **A4 · Propuestas y estado:** `create_proposal`, `withdraw_proposal`, `list_my_proposals`, `set_status` y `agent_events` (sin `create_task` ni columna nueva en `tasks`).
 5. **A5 · Bandeja:** `/agents`, tarjeta en Hoy y fuente de avisos.
-6. **A6 · Cierre:** perfiles de `brahua-agents` con los dos MCP (Linear para su trabajo, brahua-os para contexto y propuestas) y sus reglas de Linear; migrar a Linear lo que hoy está en `lab/tareas.md`, `music/tareas.md` y `lab/perfil.md` (proyectos de software), y retirar esos archivos; docs y Checkpoint.
+6. **A6 · Cierre:** perfiles de `brahua-agents` con los dos MCP (Linear para su trabajo, brahua-os para contexto y propuestas) y sus reglas de Linear; crear en Linear los proyectos de cada marca bajo su iniciativa, y retirar `lab/tareas.md` y `music/tareas.md` (sus tareas no se migran, decisión del owner); docs y Checkpoint.
 
 ## Criterios de éxito
 
 1. Lab, desde Claude Code, se conecta con OAuth y passkey y lista mis proyectos activos reales.
-2. Lab crea una tarea en el equipo LAB de Linear y la ve en su siguiente lectura; nunca crea tareas en brahua-os.
+2. Lab crea una tarea en un proyecto de la iniciativa BRAHUA LAB de Linear y la ve en su siguiente lectura; nunca crea tareas en brahua-os.
 3. Una propuesta de Lab genera exactamente un aviso, aparece en Hoy y en `/agents`, y mi decisión con nota vuelve a Lab por `list_my_proposals`.
 4. Ninguna herramienta devuelve datos de finanzas; sin token → 401, sin alcance → 403, revocado → falla al instante.
 5. El login con contraseña y con passkey sigue funcionando en el computador y en el iPhone después de A1.
