@@ -5,6 +5,7 @@ import Home from "@/app/(app)/page";
 import { ok } from "@/lib/action-result";
 import { requireOwner } from "@/lib/auth";
 import { getTodayNoteSlot } from "@/lib/note-extensions";
+import { getPendingProposalsSlot } from "@/lib/agent-extensions";
 import { getReviewInviteSlot } from "@/lib/review-extensions";
 import { getFinanceTodaySummary, type FinanceTodayItem } from "@/modules/finance/contracts";
 import { getHabitsDueToday } from "@/modules/habits/contracts";
@@ -22,6 +23,8 @@ import {
 vi.mock("@/lib/auth", () => ({ requireOwner: vi.fn() }));
 // The root of the weekly review invitation (W4) reads the database: the page tests mock it.
 vi.mock("@/lib/review-extensions", () => ({ getReviewInviteSlot: vi.fn() }));
+// A5 of agents: the «N propuestas esperando» root reads the database too.
+vi.mock("@/lib/agent-extensions", () => ({ getPendingProposalsSlot: vi.fn() }));
 // N1 of notes: the root of the «Nota de hoy» key reads the database too.
 vi.mock("@/lib/note-extensions", async () => {
   const { createElement } = await import("react");
@@ -76,6 +79,8 @@ beforeEach(() => {
   vi.mocked(requireOwner).mockResolvedValue({ user: { id: "owner-id" } } as never);
   vi.mocked(getReviewInviteSlot).mockReset();
   vi.mocked(getReviewInviteSlot).mockResolvedValue(null);
+  vi.mocked(getPendingProposalsSlot).mockReset();
+  vi.mocked(getPendingProposalsSlot).mockResolvedValue(null);
   vi.mocked(getHabitsDueToday).mockReset();
   vi.mocked(getHabitsDueToday).mockResolvedValue([]);
   vi.mocked(getTasksTodaySummary).mockReset();
@@ -470,4 +475,19 @@ test("N1 of notes: the header carries the «Nota de hoy» key from notes' compos
     "href",
     "/notes/2026-09-30",
   );
+});
+
+test("A5 of agents: «N propuestas esperando» renders above the board, after the invitation", async () => {
+  vi.mocked(getReviewInviteSlot).mockResolvedValue(<p data-testid="invite">Semana nueva</p>);
+  vi.mocked(getPendingProposalsSlot).mockResolvedValue(
+    <p data-testid="proposals">2 propuestas esperando</p>,
+  );
+  render(await Home());
+  const card = screen.getByTestId("proposals");
+  const heading = screen.getByRole("heading", { level: 1 });
+  expect(card.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(
+    screen.getByTestId("invite").compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(getPendingProposalsSlot).toHaveBeenCalledTimes(1);
 });

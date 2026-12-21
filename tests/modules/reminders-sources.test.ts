@@ -77,6 +77,7 @@ function context(
       payment_followup: true,
       evening_review: true,
       habit_time: true,
+      agent_proposal: true,
       ...Object.fromEntries(off.map((kind) => [kind, false])),
     },
   };

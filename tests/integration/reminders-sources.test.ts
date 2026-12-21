@@ -134,6 +134,7 @@ function context(now: Date): ReminderContext {
       payment_followup: true,
       evening_review: true,
       habit_time: true,
+      agent_proposal: true,
     },
   };
 }

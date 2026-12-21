@@ -40,6 +40,7 @@ describe("reminder_settings", () => {
       eveningEnabled: true,
       eveningTime: "21:00:00",
       habitTimesEnabled: true,
+      agentProposalsEnabled: true,
       showAmountsTelegram: true,
       showAmountsPush: false,
       telegramChatId: null,
@@ -196,6 +197,7 @@ describe("reminder_deliveries", () => {
       "payment_followup",
       "evening_review",
       "habit_time",
+      "agent_proposal",
     ]) {
       expect(await violation(delivery({ kind, dedupeKey: `${kind}:k` }))).toBeNull();
     }

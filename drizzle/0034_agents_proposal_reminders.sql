@@ -1,0 +1,3 @@
+ALTER TABLE "reminder_deliveries" DROP CONSTRAINT "reminder_deliveries_kind_check";--> statement-breakpoint
+ALTER TABLE "reminder_settings" ADD COLUMN "agent_proposals_enabled" boolean DEFAULT true NOT NULL;--> statement-breakpoint
+ALTER TABLE "reminder_deliveries" ADD CONSTRAINT "reminder_deliveries_kind_check" CHECK ("reminder_deliveries"."kind" in ('briefing', 'payment_eve', 'payment_followup', 'evening_review', 'habit_time', 'agent_proposal'));

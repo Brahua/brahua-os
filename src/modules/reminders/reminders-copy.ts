@@ -36,6 +36,10 @@ export const SCHEDULE_COPY = {
     label: "Hábitos a su hora",
     help: "A la hora que le pongas a un hábito, te aviso si ese día le toca y aún no lo hiciste.",
   },
+  agentProposals: {
+    label: "Propuestas de agentes",
+    help: "Un aviso por cada propuesta nueva. Entre las 22:00 y las 07:00 espera a la mañana.",
+  },
   amounts: {
     label: "Montos en Telegram",
     help: "Muestra cuánto es en el resumen y en los avisos de pagos.",
