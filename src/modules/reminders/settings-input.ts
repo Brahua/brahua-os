@@ -1,7 +1,8 @@
 // Validation of Ajustes → Avisos' writes (SPEC-reminders "Pantallas"). Client-safe: the screen
 // runs the same schema before it calls the Server Action. R2 owns the day's reminders (briefing,
 // payments, evening review) and the Telegram amounts switch; R4 adds `habit_times_enabled` (the
-// habits' own times); A5 of `agents` adds `agent_proposals_enabled`; R5 adds the push amounts switch and, on its own schema, "Canal de avisos".
+// habits' own times); R5 adds the push amounts switch and, on its own schema, "Canal de avisos";
+// A5 of `agents` adds `agent_proposals_enabled`.
 import { z } from "zod";
 import {
   DEFAULT_BRIEFING_TIME,

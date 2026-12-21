@@ -177,6 +177,33 @@ describe("quiet hours (22:00–07:00 Lima)", () => {
     expect(sent.map((message) => message.dedupeKey)).toEqual([`agent_proposal:${id}`]);
   });
 
+  test("missed by every daytime tick (08:00, none until 10:30): sent at 07:10 the next day, once", async () => {
+    const id = await proposal({ createdAt: limaInstant("2026-12-21", "08:00") });
+    const { channel, sent } = recordingChannel("telegram");
+    await tick(limaInstant("2026-12-21", "10:30"), { telegram: channel });
+    expect(sent).toEqual([]);
+    await tick(limaInstant("2026-12-22", "07:10"), { telegram: channel });
+    await tick(limaInstant("2026-12-22", "07:40"), { telegram: channel });
+    expect(sent.map((message) => message.dedupeKey)).toEqual([`agent_proposal:${id}`]);
+  });
+
+  test("a clear error at 21:30 is retried at 07:00 under the same key and row, then not again", async () => {
+    const id = await proposal({ createdAt: limaInstant("2026-12-21", "21:20") });
+    const failing: ReminderChannel = {
+      id: "telegram",
+      send: async () => ({ ok: false, code: "telegram_server" }),
+    };
+    await tick(limaInstant("2026-12-21", "21:30"), { telegram: failing });
+    const { channel, sent } = recordingChannel("telegram");
+    await tick(limaInstant("2026-12-22", "07:00"), { telegram: channel });
+    await tick(limaInstant("2026-12-22", "07:30"), { telegram: channel });
+    expect(sent.map((message) => message.dedupeKey)).toEqual([`agent_proposal:${id}`]);
+    const rows = await deliveries();
+    expect(rows.map((row) => [row.status, row.attempts])).toEqual([["sent", 2]]);
+    // The row keeps the first attempt's time: the claim matches key and channel only.
+    expect(rows[0].scheduledFor).toEqual(limaInstant("2026-12-21", "21:20"));
+  });
+
   test("sent at 21:30 before the quiet hours: the next morning does not repeat it", async () => {
     const id = await proposal({ createdAt: limaInstant("2026-12-21", "21:20") });
     const { channel, sent } = recordingChannel("telegram");

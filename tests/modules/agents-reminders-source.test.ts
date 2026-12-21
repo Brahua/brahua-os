@@ -85,6 +85,16 @@ describe("proposalDueAt", () => {
 });
 
 describe("agentsReminderSource.candidates", () => {
+  test("a daytime window missed by every tick (08:00, nothing until 10:30) comes back at 07:00", async () => {
+    const created = at("2026-12-21", "08:00");
+    reads.selectProposalsToNotify.mockResolvedValue([proposal(created)]);
+    expect(await agentsReminderSource.candidates(context(at("2026-12-21", "10:30")))).toEqual([]);
+    const [candidate] = await agentsReminderSource.candidates(context(at("2026-12-22", "07:10")));
+    expect(candidate.dueAt).toEqual(at("2026-12-22", "07:00"));
+    // Same key as the day's: one already sent is never claimed again (integration test).
+    expect(candidate.dedupeKey).toBe(`agent_proposal:${ID}`);
+  });
+
   test("one candidate per proposal, keyed by its id, that says who left what", async () => {
     const now = at("2026-12-21", "15:30");
     reads.selectProposalsToNotify.mockResolvedValue([proposal(at("2026-12-21", "15:10"))]);
