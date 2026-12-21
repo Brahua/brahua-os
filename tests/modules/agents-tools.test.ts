@@ -123,6 +123,12 @@ describe("tool inputs", () => {
     expect(parse("create_proposal", { ...base, agent: "jarvis" })).toBe(false);
     expect(parse("create_proposal", { ...base, agent: undefined })).toBe(false);
     expect(parse("create_proposal", { ...base, title: "x".repeat(121) })).toBe(false);
+    // Lengths count characters as Postgres does (code points): 120 emoji fit, 121 don't.
+    expect(parse("create_proposal", { ...base, title: "🎧".repeat(120) })).toBe(true);
+    expect(parse("create_proposal", { ...base, title: "🎧".repeat(121) })).toBe(false);
+    // Bidi overrides and zero-width spaces are refused in Markdown too; emoji joiners are fine.
+    expect(parse("create_proposal", { ...base, body: "orden \u202E invertido" })).toBe(false);
+    expect(parse("create_proposal", { ...base, body: "familia 👨\u200D👩\u200D👧" })).toBe(true);
     expect(parse("create_proposal", { ...base, title: "con\u200Bespacio" })).toBe(false);
     expect(parse("create_proposal", { ...base, body: "nulo \u0000" })).toBe(false);
     expect(parse("create_proposal", { ...base, options: ["a", "b", "c", "d"] })).toBe(false);

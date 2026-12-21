@@ -13,12 +13,12 @@ import { createProposal, ProposalQuotaError } from "../proposals";
 import { PROPOSALS_SCOPE } from "../scopes";
 import { agentNameInput, lineInput, markdownInput } from "./agent-input";
 
-export const PROPOSAL_QUOTA_MESSAGE = `Ya dejaste ${PROPOSALS_PER_DAY} propuestas hoy: espera a mañana o junta las ideas en una.`;
+export const PROPOSAL_QUOTA_MESSAGE = `Ya hay ${PROPOSALS_PER_DAY} propuestas hoy desde esta conexión (las comparten todos los agentes, también las retiradas): espera a mañana o junta las ideas en una.`;
 
 export const createProposalTool = defineAgentTool({
   name: "create_proposal",
   title: "Dejar una propuesta",
-  description: `Leave the owner a decision to approve or reject (pause a project, change a plan). It waits in the owner's inbox; approving runs nothing: read the answer later with list_my_proposals and act then. body is Markdown context; up to ${PROPOSAL_OPTIONS_MAX} options; at most ${PROPOSALS_PER_DAY} per day. Never include money amounts or secrets.`,
+  description: `Leave the owner a decision to approve or reject (pause a project, change a plan). It waits in the owner's inbox; approving runs nothing: read the answer later with list_my_proposals and act then. body is Markdown context; up to ${PROPOSAL_OPTIONS_MAX} options; at most ${PROPOSALS_PER_DAY} per day, shared by every agent on this connection (withdrawn ones still count). Never include money amounts or secrets.`,
   scope: PROPOSALS_SCOPE,
   input: z.object({
     agent: agentNameInput,

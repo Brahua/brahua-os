@@ -31,7 +31,10 @@ CREATE TABLE "agent_proposals" (
 	CONSTRAINT "agent_proposals_title_check" CHECK (char_length(btrim("agent_proposals"."title")) between 1 and 120),
 	CONSTRAINT "agent_proposals_body_check" CHECK (char_length(btrim("agent_proposals"."body")) between 1 and 10000),
 	CONSTRAINT "agent_proposals_options_check" CHECK (coalesce(array_length("agent_proposals"."options", 1), 0) <= 3
-        and array_position("agent_proposals"."options", null) is null),
+        and array_position("agent_proposals"."options", null) is null
+        and coalesce(char_length(btrim("agent_proposals"."options"[1])) between 1 and 200, true)
+        and coalesce(char_length(btrim("agent_proposals"."options"[2])) between 1 and 200, true)
+        and coalesce(char_length(btrim("agent_proposals"."options"[3])) between 1 and 200, true)),
 	CONSTRAINT "agent_proposals_recommendation_check" CHECK (char_length(btrim("agent_proposals"."recommendation")) between 1 and 1000),
 	CONSTRAINT "agent_proposals_if_not_done_check" CHECK ("agent_proposals"."if_not_done" is null or char_length(btrim("agent_proposals"."if_not_done")) between 1 and 1000),
 	CONSTRAINT "agent_proposals_note_check" CHECK ("agent_proposals"."owner_note" is null or (

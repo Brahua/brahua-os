@@ -1,5 +1,5 @@
 {
-  "id": "2184181a-83fb-4536-80c3-06ca89c0e09b",
+  "id": "5c2b4262-6872-4131-86de-b32a338a1126",
   "prevId": "27a8ab3f-d608-4783-bef5-76c251384c48",
   "version": "7",
   "dialect": "postgresql",
@@ -250,7 +250,7 @@
         },
         "agent_proposals_options_check": {
           "name": "agent_proposals_options_check",
-          "value": "coalesce(array_length(\"agent_proposals\".\"options\", 1), 0) <= 3\n        and array_position(\"agent_proposals\".\"options\", null) is null"
+          "value": "coalesce(array_length(\"agent_proposals\".\"options\", 1), 0) <= 3\n        and array_position(\"agent_proposals\".\"options\", null) is null\n        and coalesce(char_length(btrim(\"agent_proposals\".\"options\"[1])) between 1 and 200, true)\n        and coalesce(char_length(btrim(\"agent_proposals\".\"options\"[2])) between 1 and 200, true)\n        and coalesce(char_length(btrim(\"agent_proposals\".\"options\"[3])) between 1 and 200, true)"
         },
         "agent_proposals_recommendation_check": {
           "name": "agent_proposals_recommendation_check",

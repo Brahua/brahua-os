@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, test, vi } from "vitest";
-import { effectiveState } from "@/modules/agents/proposals";
+import { effectiveState } from "@/modules/agents/agent-status";
 
 vi.mock("server-only", () => ({}));
 

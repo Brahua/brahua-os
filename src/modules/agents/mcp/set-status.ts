@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { AGENT_ACTIVITY_MAX_LENGTH, AGENT_STATES } from "../agents-constants";
 import { defineAgentTool } from "../define-agent-tool";
-import { setAgentStatus } from "../proposals";
+import { setAgentStatus } from "../agent-status";
 import { STATUS_SCOPE } from "../scopes";
 import { agentNameInput, lineInput } from "./agent-input";
 

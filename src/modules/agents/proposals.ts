@@ -3,21 +3,19 @@ import { and, count, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import type { Database } from "@/lib/db";
 import { ownerDateKey, ownerDayStart } from "@/lib/time";
 import {
-  AGENT_IDLE_AFTER_MS,
   PROPOSALS_PER_DAY,
   type AgentEventTool,
   type AgentName,
-  type AgentState,
   type ProposalStatus,
 } from "./agents-constants";
-import { agentEvents, agentProposals, agentStatus } from "./db/schema";
+import { agentEvents, agentProposals } from "./db/schema";
 import { AGENTS_ADVISORY_SPACE, agentQuotaKey } from "./lock-keys";
 
-// The agents' own writes (SPEC-agents v1.1, A4): proposals, status and the audit trail. Every
+// The agents' proposals (SPEC-agents v1.1, A4) and the audit trail of every write. Every
 // write is scoped by the OAuth client (`clientId`, the token's real identity) and signed with the
 // self-declared `agent` name; only `agents` tables are touched here, never another module's.
 
-type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
+export type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
 /** Who writes: the token's client and the name the agent declares (display only). */
 export type AgentSigner = { clientId: string; agent: AgentName };
@@ -48,7 +46,7 @@ export class ProposalQuotaError extends Error {
   }
 }
 
-async function recordEvent(
+export async function recordEvent(
   tx: Tx | Database,
   signer: AgentSigner,
   tool: AgentEventTool,
@@ -160,26 +158,4 @@ export async function selectMyProposals(
     createdAt: row.createdAt.toISOString(),
     decidedAt: row.decidedAt?.toISOString() ?? null,
   }));
-}
-
-/** What the agent is doing now: one row per agent name, last writer wins. */
-export async function setAgentStatus(
-  db: Database,
-  signer: AgentSigner,
-  { state, activity }: { state: AgentState; activity: string | null },
-  now: Date,
-): Promise<void> {
-  await db.transaction(async (tx) => {
-    const values = { agentClientId: signer.clientId, state, activity, lastSeenAt: now };
-    await tx
-      .insert(agentStatus)
-      .values({ agent: signer.agent, ...values })
-      .onConflictDoUpdate({ target: agentStatus.agent, set: values });
-    await recordEvent(tx, signer, "set_status", null);
-  });
-}
-
-/** The state as read: anyone without news for 30 min is idle (no cron). */
-export function effectiveState(state: AgentState, lastSeenAt: Date, now: Date): AgentState {
-  return now.getTime() - lastSeenAt.getTime() >= AGENT_IDLE_AFTER_MS ? "idle" : state;
 }

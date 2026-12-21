@@ -67,14 +67,21 @@ describe("runAgentTool", () => {
 });
 
 describe("agentFromClaims", () => {
-  test("the agent is the token's azp (or client_id); scopes split by spaces", () => {
+  test("the agent is the token's azp (or client_id); only known agent scopes count", () => {
     expect(agentFromClaims({ azp: "https://a/lab.json", scope: "openid brahua:read" })).toEqual({
       clientId: "https://a/lab.json",
-      scopes: new Set(["openid", "brahua:read"]),
+      scopes: new Set(["brahua:read"]),
     });
     expect(agentFromClaims({ client_id: "https://a/music.json" }).clientId).toBe(
       "https://a/music.json",
     );
+  });
+
+  test("a retired scope (brahua:tasks.create, A4) never counts, even if a refresh keeps it", () => {
+    expect(
+      agentFromClaims({ azp: "https://a/lab.json", scope: "brahua:tasks.create brahua:read" })
+        .scopes,
+    ).toEqual(new Set(["brahua:read"]));
   });
 
   test("odd claims read as no agent and no scopes", () => {

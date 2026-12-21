@@ -1,5 +1,5 @@
-// Every tool of the agents' MCP server (SPEC-agents "Herramientas MCP"). A3: the reads; A4: the
-// agents' own proposals and status (no tasks: brand work lives in Linear, SPEC v1.1). A test walks this list against finance (no tool reads it).
+// Every tool of the agents' MCP server (SPEC-agents "Herramientas MCP"). A3: the reads; A4:
+// the agents' own proposals and status (no tasks: brand work lives in Linear, SPEC v1.1). A test walks this list against finance (no tool reads it).
 import type { AgentTool } from "./define-agent-tool";
 import { createProposalTool } from "./mcp/create-proposal";
 import { getHealthSummaryTool } from "./mcp/get-health-summary";

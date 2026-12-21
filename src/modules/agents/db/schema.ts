@@ -8,6 +8,7 @@ import {
   PROPOSAL_BODY_MAX_LENGTH,
   PROPOSAL_IF_NOT_DONE_MAX_LENGTH,
   PROPOSAL_NOTE_MAX_LENGTH,
+  PROPOSAL_OPTION_MAX_LENGTH,
   PROPOSAL_OPTIONS_MAX,
   PROPOSAL_RECOMMENDATION_MAX_LENGTH,
   PROPOSAL_STATUSES,
@@ -19,11 +20,11 @@ const n = (value: number) => sql.raw(String(value));
 /** A compile-time list of words inside a CHECK (never user input). */
 const words = (values: readonly string[]) => sql.raw(values.map((word) => `'${word}'`).join(", "));
 
-// Defense in depth behind the tools' Zod schemas (SPEC-agents v1.1 "Datos"): raw SQL or a bug can't
-// store an unknown agent, status or state, an empty or too long text, more than 3 options (each
-// option's length is Zod's), or a
-// decision date on a proposal nobody decided. `agent_client_id` is the OAuth client (the real
-// identity); `agent` is the self-declared name, for display only.
+// Defense in depth behind the tools' Zod schemas (SPEC-agents v1.1 "Datos"): raw SQL or a bug
+// can't store an unknown agent, status or state, an empty or too long text or option, more than
+// 3 options, or a decision date on a proposal nobody decided.
+// `agent_client_id` is the OAuth client (the real identity); `agent` is the self-declared name,
+// for display only.
 
 /** A4: what an agent asks the owner to decide. Soft delete; approving runs nothing. */
 export const agentProposals = pgTable(
@@ -67,9 +68,13 @@ export const agentProposals = pgTable(
     ),
     check(
       "agent_proposals_options_check",
-      // Each option's length (1–200) lives in Zod: a CHECK can't hold a subquery over the array.
+      // At most 3, so each one is checked by position (a CHECK can't hold a subquery over the
+      // array); a 1-based index past the end reads null.
       sql`coalesce(array_length(${table.options}, 1), 0) <= ${n(PROPOSAL_OPTIONS_MAX)}
-        and array_position(${table.options}, null) is null`,
+        and array_position(${table.options}, null) is null
+        and coalesce(char_length(btrim(${table.options}[1])) between 1 and ${n(PROPOSAL_OPTION_MAX_LENGTH)}, true)
+        and coalesce(char_length(btrim(${table.options}[2])) between 1 and ${n(PROPOSAL_OPTION_MAX_LENGTH)}, true)
+        and coalesce(char_length(btrim(${table.options}[3])) between 1 and ${n(PROPOSAL_OPTION_MAX_LENGTH)}, true)`,
     ),
     check(
       "agent_proposals_recommendation_check",

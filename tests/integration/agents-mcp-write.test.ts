@@ -178,6 +178,13 @@ describe("create_proposal (A4)", () => {
     for (const refused of results.filter((result) => result.isError)) {
       expect(refused.text).toBe(PROPOSAL_QUOTA_MESSAGE);
     }
+    // A refused call leaves nothing behind, not even its event.
+    expect(await testDb.select().from(agentEvents)).toHaveLength(PROPOSALS_PER_DAY);
+    // 23:59:59 in Lima is still the same day.
+    now = new Date("2026-12-17T04:59:59Z");
+    expect((await callTool("create_proposal", proposal(), token)).text).toBe(
+      PROPOSAL_QUOTA_MESSAGE,
+    );
 
     // Positive controls: another client still can today, and this one can again tomorrow
     // (00:00 in Lima is 05:00 UTC).
@@ -213,9 +220,10 @@ describe("withdraw_proposal and list_my_proposals (A4)", () => {
       id: lab,
       status: "withdrawn",
     });
-    expect((await callTool("withdraw_proposal", { agent: "lab", id: lab }, token)).isError).toBe(
-      true,
-    );
+    expect(await callTool("withdraw_proposal", { agent: "lab", id: lab }, token)).toMatchObject({
+      isError: true,
+      text: NOT_WITHDRAWABLE_MESSAGE,
+    });
 
     const mine = (await callTool("list_my_proposals", { agent: "lab" }, token)).json();
     expect(
@@ -270,13 +278,17 @@ describe("withdraw_proposal and list_my_proposals (A4)", () => {
 });
 
 describe("set_status (A4)", () => {
-  test("one row per agent, last call wins, each call is an event", async () => {
+  test("one row per agent, last call wins; only a change is an event", async () => {
     const token = await accessToken();
-    await callTool(
-      "set_status",
-      { agent: "lab", state: "working", activity: "revisión  semanal" },
-      token,
-    );
+    const working = { agent: "lab", state: "working", activity: "revisión  semanal" };
+    await callTool("set_status", working, token);
+    // The same report again (a loop): it only moves last_seen_at.
+    now = new Date("2026-12-16T15:05:00Z");
+    await callTool("set_status", { ...working, activity: "revisión semanal" }, token);
+    expect(await testDb.select().from(agentStatus)).toEqual([
+      expect.objectContaining({ state: "working", activity: "revisión semanal", lastSeenAt: now }),
+    ]);
+    expect(await testDb.select().from(agentEvents)).toHaveLength(1);
     now = new Date("2026-12-16T15:10:00Z");
     const last = await callTool("set_status", { agent: "lab", state: "waiting" }, token);
     expect(last.json()).toEqual({ agent: "lab", state: "waiting", activity: null });
@@ -317,28 +329,119 @@ describe("set_status (A4)", () => {
 });
 
 describe("agents tables refuse what the tools would never write (CHECKs)", () => {
-  const insert = (values: string) =>
+  const proposalRow = (values: string) =>
     testDb.execute(
       sql.raw(
-        `insert into agent_proposals (agent_client_id, agent, title, body, recommendation, options, status, decided_at, owner_note) values ${values}`,
+        `insert into agent_proposals (agent_client_id, agent, title, body, recommendation, if_not_done, options, status, decided_at, owner_note) values ${values}`,
       ),
     );
+  const ok = `('c', 'lab', 't', 'b', 'r', null, '{uno}', 'pending', null, null)`;
 
-  test("each rule, with a row that passes as positive control", async () => {
+  test("agent_proposals: each rule, named, with a row that passes as positive control", async () => {
+    await expect(proposalRow(ok)).resolves.toBeDefined();
     await expect(
-      insert(`('c', 'lab', 't', 'b', 'r', '{}', 'approved', now(), 'ok')`),
+      proposalRow(`('c', 'lab', 't', 'b', 'r', 'n', '{}', 'approved', now(), 'ok')`),
     ).resolves.toBeDefined();
-    for (const bad of [
-      `('c', 'jarvis', 't', 'b', 'r', '{}', 'pending', null, null)`,
-      `('c', 'lab', ' ', 'b', 'r', '{}', 'pending', null, null)`,
-      `('c', 'lab', 't', 'b', 'r', '{a,b,c,d}', 'pending', null, null)`,
-      `('c', 'lab', 't', 'b', 'r', '{a,NULL}', 'pending', null, null)`,
-      `('c', 'lab', 't', 'b', 'r', '{}', 'approved', null, null)`,
-      `('c', 'lab', 't', 'b', 'r', '{}', 'pending', now(), null)`,
-      `('c', 'lab', 't', 'b', 'r', '{}', 'pending', null, 'nota')`,
-      `('', 'lab', 't', 'b', 'r', '{}', 'pending', null, null)`,
-    ]) {
-      await expect(insert(bad), bad).rejects.toMatchObject({ cause: { code: "23514" } });
+    const long = (n: number) => "x".repeat(n);
+    const cases: [string, string][] = [
+      [
+        "agent_proposals_agent_check",
+        `('c', 'jarvis', 't', 'b', 'r', null, '{}', 'pending', null, null)`,
+      ],
+      [
+        "agent_proposals_status_check",
+        `('c', 'lab', 't', 'b', 'r', null, '{}', 'done', null, null)`,
+      ],
+      [
+        "agent_proposals_client_check",
+        `('', 'lab', 't', 'b', 'r', null, '{}', 'pending', null, null)`,
+      ],
+      [
+        "agent_proposals_title_check",
+        `('c', 'lab', ' ', 'b', 'r', null, '{}', 'pending', null, null)`,
+      ],
+      [
+        "agent_proposals_title_check",
+        `('c', 'lab', '${long(121)}', 'b', 'r', null, '{}', 'pending', null, null)`,
+      ],
+      [
+        "agent_proposals_body_check",
+        `('c', 'lab', 't', ' ', 'r', null, '{}', 'pending', null, null)`,
+      ],
+      [
+        "agent_proposals_recommendation_check",
+        `('c', 'lab', 't', 'b', ' ', null, '{}', 'pending', null, null)`,
+      ],
+      [
+        "agent_proposals_if_not_done_check",
+        `('c', 'lab', 't', 'b', 'r', ' ', '{}', 'pending', null, null)`,
+      ],
+      [
+        "agent_proposals_options_check",
+        `('c', 'lab', 't', 'b', 'r', null, '{a,b,c,d}', 'pending', null, null)`,
+      ],
+      [
+        "agent_proposals_options_check",
+        `('c', 'lab', 't', 'b', 'r', null, '{a,NULL}', 'pending', null, null)`,
+      ],
+      [
+        "agent_proposals_options_check",
+        `('c', 'lab', 't', 'b', 'r', null, '{a,"  "}', 'pending', null, null)`,
+      ],
+      [
+        "agent_proposals_options_check",
+        `('c', 'lab', 't', 'b', 'r', null, '{a,b,${long(201)}}', 'pending', null, null)`,
+      ],
+      [
+        "agent_proposals_decided_check",
+        `('c', 'lab', 't', 'b', 'r', null, '{}', 'approved', null, null)`,
+      ],
+      [
+        "agent_proposals_decided_check",
+        `('c', 'lab', 't', 'b', 'r', null, '{}', 'pending', now(), null)`,
+      ],
+      [
+        "agent_proposals_note_check",
+        `('c', 'lab', 't', 'b', 'r', null, '{}', 'pending', null, 'nota')`,
+      ],
+    ];
+    for (const [constraint, values] of cases) {
+      await expect(proposalRow(values), values).rejects.toMatchObject({
+        cause: { code: "23514", constraint },
+      });
+    }
+  });
+
+  test("agent_status and agent_events: each rule, named, with positive controls", async () => {
+    const status = (values: string) =>
+      testDb.execute(
+        sql.raw(
+          `insert into agent_status (agent, agent_client_id, state, activity) values ${values}`,
+        ),
+      );
+    const event = (values: string) =>
+      testDb.execute(
+        sql.raw(`insert into agent_events (agent, agent_client_id, tool) values ${values}`),
+      );
+    await expect(status(`('lab', 'c', 'working', 'algo')`)).resolves.toBeDefined();
+    await expect(event(`('lab', 'c', 'set_status')`)).resolves.toBeDefined();
+    const cases: [string, () => Promise<unknown>][] = [
+      ["agent_status_agent_check", () => status(`('jarvis', 'c', 'working', null)`)],
+      ["agent_status_state_check", () => status(`('music', 'c', 'sleeping', null)`)],
+      ["agent_status_client_check", () => status(`('music', '', 'working', null)`)],
+      ["agent_status_activity_check", () => status(`('music', 'c', 'working', ' ')`)],
+      [
+        "agent_status_activity_check",
+        () => status(`('music', 'c', 'working', '${"x".repeat(81)}')`),
+      ],
+      ["agent_events_agent_check", () => event(`('jarvis', 'c', 'set_status')`)],
+      ["agent_events_tool_check", () => event(`('lab', 'c', 'create_task')`)],
+      ["agent_events_client_check", () => event(`('lab', '', 'set_status')`)],
+    ];
+    for (const [constraint, insert] of cases) {
+      await expect(insert(), constraint).rejects.toMatchObject({
+        cause: { code: "23514", constraint },
+      });
     }
   });
 });
