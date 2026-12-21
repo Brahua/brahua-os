@@ -4,7 +4,6 @@ import type { AgentScope } from "@/lib/agents-oauth";
 const SCOPE_LABELS: Record<AgentScope, string> = {
   "brahua:read":
     "Leer tus proyectos, tareas, metas, aprendizaje, notas, hábitos, salud y hogar (finanzas no).",
-  "brahua:tasks.create": "Crear tareas en tu bandeja de entrada.",
   "brahua:proposals.write": "Dejarte propuestas para que las apruebes o rechaces.",
   "brahua:status.write": "Contar qué está haciendo.",
 };

@@ -36,11 +36,11 @@ describe("runAgentTool", () => {
 
   test("a token without the tool's scope never runs it", async () => {
     const run = vi.fn();
-    const tool = { ...echo, scope: "brahua:tasks.create" as const, run };
+    const tool = { ...echo, scope: "brahua:proposals.write" as const, run };
     const result = await runAgentTool(tool, { text: "x" }, context(["brahua:read"]));
     expect(result).toEqual({
       isError: true,
-      content: [{ type: "text", text: missingScopeMessage("brahua:tasks.create") }],
+      content: [{ type: "text", text: missingScopeMessage("brahua:proposals.write") }],
     });
     expect(run).not.toHaveBeenCalled();
   });
@@ -67,14 +67,21 @@ describe("runAgentTool", () => {
 });
 
 describe("agentFromClaims", () => {
-  test("the agent is the token's azp (or client_id); scopes split by spaces", () => {
+  test("the agent is the token's azp (or client_id); only known agent scopes count", () => {
     expect(agentFromClaims({ azp: "https://a/lab.json", scope: "openid brahua:read" })).toEqual({
       clientId: "https://a/lab.json",
-      scopes: new Set(["openid", "brahua:read"]),
+      scopes: new Set(["brahua:read"]),
     });
     expect(agentFromClaims({ client_id: "https://a/music.json" }).clientId).toBe(
       "https://a/music.json",
     );
+  });
+
+  test("a retired scope (brahua:tasks.create, A4) never counts, even if a refresh keeps it", () => {
+    expect(
+      agentFromClaims({ azp: "https://a/lab.json", scope: "brahua:tasks.create brahua:read" })
+        .scopes,
+    ).toEqual(new Set(["brahua:read"]));
   });
 
   test("odd claims read as no agent and no scopes", () => {
@@ -82,5 +89,23 @@ describe("agentFromClaims", () => {
       clientId: "",
       scopes: new Set(),
     });
+  });
+});
+
+describe("AgentToolError", () => {
+  test("its own message reaches the agent, unlogged; any other error stays generic", async () => {
+    const { AgentToolError } = await import("@/modules/agents/define-agent-tool");
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const refusing = defineAgentTool({
+      ...echo,
+      run: async () => {
+        throw new AgentToolError("Ya dejaste 10 propuestas hoy.");
+      },
+    });
+    expect(await runAgentTool(refusing, { text: "x" }, context(["brahua:read"]))).toEqual({
+      isError: true,
+      content: [{ type: "text", text: "Ya dejaste 10 propuestas hoy." }],
+    });
+    expect(log).not.toHaveBeenCalled();
   });
 });

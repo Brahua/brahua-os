@@ -13,13 +13,13 @@ import { AGENT_TOOLS } from "@/modules/agents/tools";
 import { buildAgentServer } from "@/modules/agents/server";
 import type { AgentTool } from "@/modules/agents/define-agent-tool";
 import { READ_SCOPE } from "@/modules/agents/scopes";
-import { mcpResource } from "./agents-oauth";
+import { AGENT_SCOPES, mcpResource } from "./agents-oauth";
 import type { Auth } from "./auth";
 import type { Database } from "./db";
 import { describeError } from "./describe-error";
 
-/** The largest request body the agents may send (a tool call is a few hundred bytes). */
-export const MCP_MAX_BODY_BYTES = 64 * 1024;
+/** The largest request body the agents may send: a proposal of 10 000 escaped characters fits. */
+export const MCP_MAX_BODY_BYTES = 128 * 1024;
 
 /** The agent a verified token names, and the scopes it carries. */
 export function agentFromClaims(claims: Record<string, unknown>): {
@@ -32,8 +32,13 @@ export function agentFromClaims(claims: Record<string, unknown>): {
       : typeof claims.client_id === "string"
         ? claims.client_id
         : "";
+  // Only the scopes this version knows: a grant made before a scope was retired (A4 retired
+  // `brahua:tasks.create`) keeps it on refresh, and it must never come back to life.
+  const known = new Set<string>(AGENT_SCOPES);
   const scopes = new Set(
-    typeof claims.scope === "string" ? claims.scope.split(" ").filter(Boolean) : [],
+    typeof claims.scope === "string"
+      ? claims.scope.split(" ").filter((scope) => known.has(scope))
+      : [],
   );
   return { clientId, scopes };
 }
@@ -61,6 +66,8 @@ export function createAgentsMcpHandler({
         return new Response(null, { status: 413 });
       }
       const { clientId, scopes } = agentFromClaims(claims);
+      // The verifier requires `azp`; a token without a client is refused here too, never stored.
+      if (!clientId) return new Response(null, { status: 401 });
       const context = { db, clientId, scopes, now: now() };
       return createMcpHandler(() => buildAgentServer(tools, context), {
         // The SDK's own failures (outside a tool): only the error's name and code, never its text.

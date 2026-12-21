@@ -47,7 +47,7 @@ const CLIENT_ID = "https://agents.example/lab/client.json";
 // The test agent, and one whose document does not answer (refused after fetching it).
 const AGENT_IDS = [CLIENT_ID, "https://agents.example/missing/client.json"];
 const REDIRECT_URI = "http://localhost:33418/callback";
-const SCOPE = "openid offline_access brahua:read brahua:tasks.create";
+const SCOPE = "openid offline_access brahua:read brahua:proposals.write";
 
 /** The agent's CIMD document, served by the fake transport instead of the network. */
 const metadataTransport = vi.fn(async (input: RequestInfo | URL) => {
@@ -203,7 +203,7 @@ describe("agents OAuth (A2)", () => {
     const resource = (await pr.json()) as { resource: string; scopes_supported: string[] };
     expect(resource.resource).toBe(RESOURCE);
     expect(resource.scopes_supported).toEqual(
-      expect.arrayContaining(["brahua:read", "brahua:tasks.create"]),
+      expect.arrayContaining(["brahua:read", "brahua:proposals.write"]),
     );
     expect(resource.scopes_supported.join(" ")).not.toMatch(/financ/);
   });

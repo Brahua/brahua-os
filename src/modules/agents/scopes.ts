@@ -6,3 +6,9 @@ export type { AgentScope } from "@/lib/agents-oauth";
 
 /** Read every module except finance. */
 export const READ_SCOPE = "brahua:read" satisfies AgentScope;
+
+/** Leave and withdraw proposals. */
+export const PROPOSALS_SCOPE = "brahua:proposals.write" satisfies AgentScope;
+
+/** Say what the agent is doing. */
+export const STATUS_SCOPE = "brahua:status.write" satisfies AgentScope;

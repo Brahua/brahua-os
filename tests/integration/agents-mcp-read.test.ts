@@ -6,6 +6,8 @@ import { createAgentsMcpHandler } from "@/lib/agents-mcp";
 import { mcpResource } from "@/lib/agents-oauth";
 import { createAuth, type Auth } from "@/lib/auth";
 import { resolveAuthEnv } from "@/lib/auth-env";
+import { agentProposals } from "@/modules/agents/db/schema";
+import { READ_SCOPE } from "@/modules/agents/scopes";
 import { AGENT_TOOLS } from "@/modules/agents/tools";
 import { lifeAreas } from "@/modules/core/db/schema";
 import { goals, weeklyObjectives } from "@/modules/goals/db/schema";
@@ -244,9 +246,11 @@ describe("agents MCP: the read tools (A3)", () => {
     const empty: Record<string, Record<string, unknown>> = {
       get_project: { id: "00000000-0000-4000-8000-000000000000" },
       search_notes: { query: "ideas" },
+      list_my_proposals: { agent: "lab" },
     };
     const failed: string[] = [];
-    for (const tool of AGENT_TOOLS) {
+    // The reads (this token carries brahua:read only; the writes are agents-mcp-write.test.ts).
+    for (const tool of READS) {
       const result = await callTool(tool.name, empty[tool.name] ?? {}, token);
       if (result.isError) failed.push(`${tool.name}: ${result.text}`);
     }
@@ -282,10 +286,12 @@ describe("agents MCP: the read tools (A3)", () => {
       get_project: { id: seeded.projectId },
       search_notes: { query: "semilla" },
       list_tasks: { includeDone: true },
+      list_my_proposals: { agent: "lab" },
     };
     const leaks: string[] = [];
     const empty: string[] = [];
-    for (const tool of AGENT_TOOLS) {
+    // The reads (this token carries brahua:read only; the writes are agents-mcp-write.test.ts).
+    for (const tool of READS) {
       const { text } = await callTool(tool.name, args[tool.name] ?? {}, token);
       if (/CANARIO|987654|9876[.,]54/i.test(text)) leaks.push(tool.name);
       // Every tool answered with real rows: an empty answer could not leak anything.
@@ -296,8 +302,17 @@ describe("agents MCP: the read tools (A3)", () => {
   });
 });
 
+const READS = AGENT_TOOLS.filter((tool) => tool.scope === READ_SCOPE);
+
 /** One live row per module, each named «SEMILLA …», all relevant on TODAY. */
 async function seedEveryModule() {
+  await testDb.insert(agentProposals).values({
+    agentClientId: CLIENT_ID,
+    agent: "lab",
+    title: "SEMILLA propuesta",
+    body: "contexto",
+    recommendation: "hacerlo",
+  });
   const work = await area("SEMILLA área");
   const [project] = await testDb
     .insert(projects)

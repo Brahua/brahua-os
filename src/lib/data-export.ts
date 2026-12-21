@@ -5,6 +5,7 @@
 // (EXCLUDED_TABLES): tests fail otherwise, so a new module has to decide.
 import { asc, getTableColumns, getTableName, type AnyColumn } from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
+import { agentsExportTables } from "@/modules/agents/export";
 import { coreExportTables } from "@/modules/core/export";
 import { financeExportTables } from "@/modules/finance/export";
 import { goalsExportTables } from "@/modules/goals/export";
@@ -47,6 +48,7 @@ export const EXPORTABLE_TABLES: readonly ExportableTable[] = [
   ...learningExportTables,
   ...notesExportTables,
   ...healthExportTables,
+  ...agentsExportTables,
 ];
 
 /**
