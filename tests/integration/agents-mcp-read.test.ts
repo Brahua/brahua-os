@@ -19,6 +19,8 @@ import { notes } from "@/modules/notes/db/schema";
 import { financeExpenses, financeRecurringPayments } from "@/modules/finance/db/schema";
 import { projects } from "@/modules/projects/db/schema";
 import { tasks } from "@/modules/tasks/db/schema";
+import { authOauthConsents } from "@/modules/core/db/auth-oauth-schema";
+import { grantConsent } from "./agent-consent";
 import { testDb } from "./test-db";
 
 vi.mock("server-only", () => ({}));
@@ -44,7 +46,8 @@ const TODAY = "2026-12-16";
 let auth: Auth;
 let handler: (request: Request) => Promise<Response>;
 
-beforeEach(() => {
+beforeEach(async () => {
+  await grantConsent(testDb, CLIENT_ID);
   auth = createAuth(testDb, resolveAuthEnv(ENV));
   handler = createAgentsMcpHandler({ auth, db: testDb, baseURL: BASE_URL, now: () => NOW });
 });
@@ -142,6 +145,33 @@ describe("agents MCP: who gets in (A3)", () => {
     const response = await rpc("tools/list", {}, await accessToken({ scope: "openid" }));
     expect(response.status).toBe(403);
     expect(response.headers.get("www-authenticate") ?? "").toContain("insufficient_scope");
+  });
+
+  test("once the owner revokes the agent, its unexpired token gets a 401 with the challenge", async () => {
+    const token = await accessToken();
+    // Positive control: while the consent exists, the token gets in.
+    expect((await rpc("tools/list", {}, token)).status).toBe(200);
+
+    await testDb.delete(authOauthConsents);
+
+    const response = await rpc("tools/list", {}, token);
+    expect(response.status).toBe(401);
+    expect(response.headers.get("www-authenticate") ?? "").toContain("resource_metadata=");
+  });
+
+  test("a token for another user or another agent than the consent names gets a 401", async () => {
+    expect((await rpc("tools/list", {}, await accessToken({ sub: "someone-else" }))).status).toBe(
+      401,
+    );
+    const other = await accessToken({ azp: "https://agents.example/music/client.json" });
+    expect((await rpc("tools/list", {}, other)).status).toBe(401);
+  });
+
+  test("a token wider than the consent only uses what the consent still grants", async () => {
+    await testDb.delete(authOauthConsents);
+    await grantConsent(testDb, CLIENT_ID, ["openid"]);
+    // The token says brahua:read, but the owner's consent no longer does.
+    expect((await rpc("tools/list", {}, await accessToken())).status).toBe(403);
   });
 
   test("a token for another audience, or expired, or forged, is refused", async () => {

@@ -5,6 +5,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { readConsentRequest } from "@/lib/agents-consent";
+import { createAgentsMcpHandler } from "@/lib/agents-mcp";
 import { mcpResource } from "@/lib/agents-oauth";
 import { createAuth, type Auth } from "@/lib/auth";
 import { resolveAuthEnv } from "@/lib/auth-env";
@@ -319,6 +320,62 @@ describe("agents OAuth (A2)", () => {
     expect(await testDb.$count(authOauthConsents)).toBe(0);
     expect(await testDb.$count(authOauthRefreshTokens)).toBe(0);
     const after = await token({ grant_type: "refresh_token", refresh_token: current });
+    expect(after.status).toBe(400);
+  });
+
+  test("a token from the real flow reaches the MCP route until the owner revokes the agent", async () => {
+    const { verifier, challenge } = pkce();
+    const { code } = await getCode(challenge);
+    const { access_token: accessToken } = (await (
+      await token({
+        grant_type: "authorization_code",
+        code,
+        redirect_uri: REDIRECT_URI,
+        code_verifier: verifier,
+      })
+    ).json()) as { access_token: string };
+    const mcp = createAgentsMcpHandler({ auth, db: testDb, baseURL: BASE_URL });
+    const list = () =>
+      mcp(
+        new Request(RESOURCE, {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            accept: "application/json, text/event-stream",
+            authorization: `Bearer ${accessToken}`,
+          },
+          body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }),
+        }),
+      );
+    expect((await list()).status).toBe(200);
+
+    const [owner] = await testDb.select({ id: authUsers.id }).from(authUsers);
+    await revokeAgentAccess(testDb, owner.id, CLIENT_ID);
+
+    // The JWT has not expired, but the consent is gone: no more access, right away.
+    expect((await list()).status).toBe(401);
+  });
+
+  test("a recovery under another OWNER_EMAIL also disconnects the previous owner's agents", async () => {
+    const { verifier, challenge } = pkce();
+    const { code } = await getCode(challenge);
+    const issued = (await (
+      await token({
+        grant_type: "authorization_code",
+        code,
+        redirect_uri: REDIRECT_URI,
+        code_verifier: verifier,
+      })
+    ).json()) as { refresh_token: string };
+
+    const result = await upsertOwner(testDb, {
+      email: "new-owner@example.com",
+      password: "a brand new password",
+    });
+
+    expect(result).toMatchObject({ created: true, revokedAgents: 1 });
+    expect(await testDb.$count(authOauthConsents)).toBe(0);
+    const after = await token({ grant_type: "refresh_token", refresh_token: issued.refresh_token });
     expect(after.status).toBe(400);
   });
 

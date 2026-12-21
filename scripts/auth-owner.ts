@@ -73,10 +73,11 @@ async function main() {
     const result = await upsertOwner(db, { email, password });
     console.log(
       result.created
-        ? "Owner created. You can sign in at /login."
+        ? `Owner created. You can sign in at /login. ${result.revokedAgents} agent connection(s) ` +
+            "removed."
         : `Owner password reset. ${result.revokedSessions} session(s) signed out, ` +
-            `${result.revokedPasskeys} passkey(s) removed, ${result.revokedAgents} agent(s) ` +
-            "disconnected (an agent already connected may keep access for up to 1 hour). " +
+            `${result.revokedPasskeys} passkey(s) removed, ${result.revokedAgents} agent connection(s) ` +
+            "removed. " +
             "Set yours up again after signing in.",
     );
   } finally {

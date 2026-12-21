@@ -9,6 +9,8 @@
 import "server-only";
 import { requireMcpAuth } from "@better-auth/mcp";
 import { createMcpHandler } from "@modelcontextprotocol/server";
+import { and, eq } from "drizzle-orm";
+import { authOauthConsents } from "@/modules/core/db/auth-oauth-schema";
 import { AGENT_TOOLS } from "@/modules/agents/tools";
 import { buildAgentServer } from "@/modules/agents/server";
 import type { AgentTool } from "@/modules/agents/define-agent-tool";
@@ -21,9 +23,10 @@ import { describeError } from "./describe-error";
 /** The largest request body the agents may send: a proposal of 10 000 escaped characters fits. */
 export const MCP_MAX_BODY_BYTES = 128 * 1024;
 
-/** The agent a verified token names, and the scopes it carries. */
+/** The agent a verified token names, the owner it acts for, and the scopes it carries. */
 export function agentFromClaims(claims: Record<string, unknown>): {
   clientId: string;
+  userId: string;
   scopes: Set<string>;
 } {
   const clientId =
@@ -40,7 +43,39 @@ export function agentFromClaims(claims: Record<string, unknown>): {
       ? claims.scope.split(" ").filter((scope) => known.has(scope))
       : [],
   );
-  return { clientId, scopes };
+  return { clientId, userId: typeof claims.sub === "string" ? claims.sub : "", scopes };
+}
+
+/**
+ * The scopes the owner's consent still grants this agent, or null when there is none. Access
+ * tokens are JWTs that live up to an hour; checking the consent on every request makes «Revocar
+ * acceso» and `pnpm auth:owner` cut access at once instead of when the token expires.
+ */
+async function consentedScopes(
+  db: Database,
+  userId: string,
+  clientId: string,
+): Promise<Set<string> | null> {
+  const [consent] = await db
+    .select({ scopes: authOauthConsents.scopes })
+    .from(authOauthConsents)
+    .where(and(eq(authOauthConsents.userId, userId), eq(authOauthConsents.clientId, clientId)))
+    .limit(1);
+  return consent ? new Set(consent.scopes) : null;
+}
+
+/** RFC 9728 challenge, as the plugin sends it, so the client starts the OAuth flow again. */
+function unauthorized(baseURL: string): Response {
+  const resource = new URL(mcpResource(baseURL));
+  const metadata = `${resource.origin}/.well-known/oauth-protected-resource${resource.pathname}`;
+  const scope = [...AGENT_SCOPES, "offline_access"].join(" ");
+  return new Response(null, {
+    status: 401,
+    headers: {
+      "WWW-Authenticate": `Bearer resource_metadata="${metadata}", scope="${scope}"`,
+      "Access-Control-Expose-Headers": "WWW-Authenticate",
+    },
+  });
 }
 
 export function createAgentsMcpHandler({
@@ -60,14 +95,27 @@ export function createAgentsMcpHandler({
     // Same instance at runtime; the plugin types `options.verification` from another core
     // version (`modelName` vs `storeInDatabase`). The integration test runs it for real.
     auth as unknown as Parameters<typeof requireMcpAuth>[0],
-    (request, claims) => {
+    async (request, claims) => {
       // Only the declared length is checked: the SDK still caps a streamed body at 4 MiB.
       if (Number(request.headers.get("content-length") ?? 0) > MCP_MAX_BODY_BYTES) {
         return new Response(null, { status: 413 });
       }
-      const { clientId, scopes } = agentFromClaims(claims);
+      const { clientId, userId, scopes: claimed } = agentFromClaims(claims);
       // The verifier requires `azp`; a token without a client is refused here too, never stored.
-      if (!clientId) return new Response(null, { status: 401 });
+      if (!clientId || !userId) return unauthorized(baseURL);
+      const granted = await consentedScopes(db, userId, clientId);
+      if (!granted) return unauthorized(baseURL);
+      // Only what both the token and the current consent grant (a narrower consent wins).
+      const scopes = new Set([...claimed].filter((scope) => granted.has(scope)));
+      if (!scopes.has(READ_SCOPE)) {
+        return new Response(null, {
+          status: 403,
+          headers: {
+            "WWW-Authenticate": `Bearer error="insufficient_scope", scope="${READ_SCOPE}"`,
+            "Access-Control-Expose-Headers": "WWW-Authenticate",
+          },
+        });
+      }
       const context = { db, clientId, scopes, now: now() };
       return createMcpHandler(() => buildAgentServer(tools, context), {
         // The SDK's own failures (outside a tool): only the error's name and code, never its text.
@@ -86,6 +134,7 @@ export function createAgentsMcpHandler({
       // token endpoint issues no refresh token and the agent has to sign in again every hour.
       // It is only asked for here; `requiredScopes` above is what lets a request in.
       challengeScopes: [...AGENT_SCOPES, "offline_access"],
+      // Keep in step with `unauthorized()` above, which answers the same challenge.
     },
   );
 }

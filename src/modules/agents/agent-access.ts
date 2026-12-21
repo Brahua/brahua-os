@@ -2,8 +2,8 @@
 //
 // The plugin's own /oauth2/delete-consent only deletes the consent row; the agent's refresh
 // tokens keep working. Revoking here deletes the consent AND revokes every live refresh token of
-// that agent in one transaction, so the agent must ask again. Access tokens are JWTs and expire
-// on their own (≤ 1 h, AGENT_ACCESS_TOKEN_TTL), as the spec accepts.
+// that agent in one transaction, so the agent must ask again. Access tokens are JWTs (≤ 1 h), but
+// /api/mcp requires the consent on every request (src/lib/agents-mcp.ts), so they stop at once.
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import type { Database } from "@/lib/db";
 import {

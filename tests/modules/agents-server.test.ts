@@ -68,8 +68,11 @@ describe("runAgentTool", () => {
 
 describe("agentFromClaims", () => {
   test("the agent is the token's azp (or client_id); only known agent scopes count", () => {
-    expect(agentFromClaims({ azp: "https://a/lab.json", scope: "openid brahua:read" })).toEqual({
+    expect(
+      agentFromClaims({ azp: "https://a/lab.json", sub: "owner-1", scope: "openid brahua:read" }),
+    ).toEqual({
       clientId: "https://a/lab.json",
+      userId: "owner-1",
       scopes: new Set(["brahua:read"]),
     });
     expect(agentFromClaims({ client_id: "https://a/music.json" }).clientId).toBe(
@@ -85,8 +88,9 @@ describe("agentFromClaims", () => {
   });
 
   test("odd claims read as no agent and no scopes", () => {
-    expect(agentFromClaims({ azp: 42, scope: ["brahua:read"] })).toEqual({
+    expect(agentFromClaims({ azp: 42, sub: 7, scope: ["brahua:read"] })).toEqual({
       clientId: "",
+      userId: "",
       scopes: new Set(),
     });
   });
