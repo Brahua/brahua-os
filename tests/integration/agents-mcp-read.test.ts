@@ -131,8 +131,11 @@ describe("agents MCP: who gets in (A3)", () => {
     expect(challenge).toMatch(/^Bearer /);
     expect(challenge).toContain("resource_metadata=");
     expect(challenge).toContain("/.well-known/oauth-protected-resource");
-    // Every agent scope is asked for at connection time (Claude Code requests what it reads here).
-    expect(challenge).toMatch(/scope="brahua:read brahua:proposals\.write brahua:status\.write"/);
+    // Every agent scope is asked for at connection time (Claude Code requests what it reads here),
+    // plus `offline_access`: without it the client gets no refresh token.
+    expect(challenge).toMatch(
+      /scope="brahua:read brahua:proposals\.write brahua:status\.write offline_access"/,
+    );
   });
 
   test("a token without brahua:read: 403 insufficient_scope", async () => {

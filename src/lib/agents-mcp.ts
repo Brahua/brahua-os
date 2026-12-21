@@ -82,8 +82,10 @@ export function createAgentsMcpHandler({
       requiredScopes: [READ_SCOPE],
       // The 401 names every agent scope, not just the one the route needs: clients such as Claude
       // Code ask for exactly what the challenge says, so with `brahua:read` alone no agent could
-      // ever leave a proposal or report its status.
-      challengeScopes: [...AGENT_SCOPES],
+      // ever leave a proposal or report its status. `offline_access` goes too: without it the
+      // token endpoint issues no refresh token and the agent has to sign in again every hour.
+      // It is only asked for here; `requiredScopes` above is what lets a request in.
+      challengeScopes: [...AGENT_SCOPES, "offline_access"],
     },
   );
 }
