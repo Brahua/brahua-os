@@ -5,6 +5,9 @@
  * The agents that may sign a write. Every Claude Code agent shares one OAuth client, so this name
  * is self-declared: it says who did what on screen and never authorizes anything (SPEC v1.1).
  */
+/** The owner's page of the agents: status strip, inbox and history (A5). */
+export const AGENTS_PATH = "/agents";
+
 export const AGENT_NAMES = ["lab", "music", "alimentacion"] as const;
 export type AgentName = (typeof AGENT_NAMES)[number];
 
