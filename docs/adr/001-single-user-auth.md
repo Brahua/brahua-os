@@ -17,7 +17,7 @@ brahua-os es la app personal de una sola persona (el owner) y está publicada en
 - **Contraseña** de 12 a 128 caracteres, con rate limit en la base (5 intentos por minuto e IP en `/sign-in/email`; el almacenamiento en memoria no sirve en serverless).
 - **Passkey** con `residentKey: "required"` y **verificación de usuario obligatoria** (`userVerification: "required"`, y hooks `afterVerification` que rechazan cualquier registro o inicio de sesión sin UV): como la passkey es el único factor, tiene que probar quién tiene el dispositivo. El relying party (`os.brahua.com`) sale de `BETTER_AUTH_URL`, nunca de la petición. Cambiar passkeys exige una sesión de menos de 10 minutos.
 - **Sesión** de 30 días que se renueva una vez al día; cookies `HttpOnly`, `Secure` y `SameSite=Lax`.
-- **Recuperación:** volver a correr `pnpm auth:owner`, que cambia la contraseña, cierra todas las sesiones y borra las passkeys. No hay reseteo por email.
+- **Recuperación:** volver a correr `pnpm auth:owner`, que cambia la contraseña, cierra todas las sesiones, borra las passkeys y desconecta a los agentes. No hay reseteo por email.
 
 ## Alternativas
 

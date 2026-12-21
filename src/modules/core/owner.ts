@@ -4,6 +4,11 @@ import { hashPassword } from "better-auth/crypto";
 import { and, eq } from "drizzle-orm";
 import { normalizeEmail } from "@/lib/auth-env";
 import type { Database } from "@/lib/db";
+import {
+  authOauthAccessTokens,
+  authOauthConsents,
+  authOauthRefreshTokens,
+} from "./db/auth-oauth-schema";
 import { authAccounts, authPasskeys, authSessions, authUsers } from "./db/auth-schema";
 
 /** Better Auth's provider id for email + password accounts. */
@@ -13,11 +18,14 @@ export type UpsertOwnerResult = {
   created: boolean;
   revokedSessions: number;
   revokedPasskeys: number;
+  /** Agents (OAuth consents) disconnected. */
+  revokedAgents: number;
 };
 
 /**
  * Creates the owner (verified email + credential account) or replaces its password hash.
- * Either way every existing session and every passkey of that user is removed (recovery).
+ * Either way every existing session, passkey and agent connection of that user is removed
+ * (recovery).
  */
 export async function upsertOwner(
   db: Database,
@@ -70,10 +78,20 @@ export async function upsertOwner(
       .delete(authPasskeys)
       .where(eq(authPasskeys.userId, user.id))
       .returning({ id: authPasskeys.id });
+    // The same goes for the agents: their refresh tokens outlive the sessions on purpose, so they
+    // are deleted here (access tokens first, they reference them) with the consents. The JWT access
+    // tokens already issued are not stored: they expire on their own (≤ 1 h).
+    await tx.delete(authOauthAccessTokens).where(eq(authOauthAccessTokens.userId, user.id));
+    await tx.delete(authOauthRefreshTokens).where(eq(authOauthRefreshTokens.userId, user.id));
+    const revokedAgents = await tx
+      .delete(authOauthConsents)
+      .where(eq(authOauthConsents.userId, user.id))
+      .returning({ id: authOauthConsents.id });
     return {
       created,
       revokedSessions: revoked.length,
       revokedPasskeys: revokedPasskeys.length,
+      revokedAgents: revokedAgents.length,
     };
   });
 }
