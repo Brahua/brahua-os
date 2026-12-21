@@ -64,15 +64,24 @@ async function consentedScopes(
   return consent ? new Set(consent.scopes) : null;
 }
 
-/** RFC 9728 challenge, as the plugin sends it, so the client starts the OAuth flow again. */
-function unauthorized(baseURL: string): Response {
+function resourceMetadataUrl(baseURL: string): string {
   const resource = new URL(mcpResource(baseURL));
-  const metadata = `${resource.origin}/.well-known/oauth-protected-resource${resource.pathname}`;
+  return `${resource.origin}/.well-known/oauth-protected-resource${resource.pathname}`;
+}
+
+/**
+ * A token that verified but no longer counts. RFC 6750 `invalid_token`, as the plugin answers a bad
+ * token, so the client drops it and refreshes or signs in again instead of resending it; plus the
+ * RFC 9728 metadata and the scopes to ask for.
+ */
+function unauthorized(baseURL: string): Response {
   const scope = [...AGENT_SCOPES, "offline_access"].join(" ");
   return new Response(null, {
     status: 401,
     headers: {
-      "WWW-Authenticate": `Bearer resource_metadata="${metadata}", scope="${scope}"`,
+      "WWW-Authenticate":
+        `Bearer error="invalid_token", error_description="consent revoked", ` +
+        `resource_metadata="${resourceMetadataUrl(baseURL)}", scope="${scope}"`,
       "Access-Control-Expose-Headers": "WWW-Authenticate",
     },
   });
@@ -111,7 +120,9 @@ export function createAgentsMcpHandler({
         return new Response(null, {
           status: 403,
           headers: {
-            "WWW-Authenticate": `Bearer error="insufficient_scope", scope="${READ_SCOPE}"`,
+            "WWW-Authenticate":
+              `Bearer error="insufficient_scope", scope="${READ_SCOPE}", ` +
+              `resource_metadata="${resourceMetadataUrl(baseURL)}"`,
             "Access-Control-Expose-Headers": "WWW-Authenticate",
           },
         });

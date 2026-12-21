@@ -156,7 +156,10 @@ describe("agents MCP: who gets in (A3)", () => {
 
     const response = await rpc("tools/list", {}, token);
     expect(response.status).toBe(401);
-    expect(response.headers.get("www-authenticate") ?? "").toContain("resource_metadata=");
+    const challenge = response.headers.get("www-authenticate") ?? "";
+    expect(challenge).toContain('error="invalid_token"');
+    expect(challenge).toContain("/.well-known/oauth-protected-resource/api/mcp");
+    expect(challenge).toContain("offline_access");
   });
 
   test("a token for another user or another agent than the consent names gets a 401", async () => {
@@ -171,7 +174,11 @@ describe("agents MCP: who gets in (A3)", () => {
     await testDb.delete(authOauthConsents);
     await grantConsent(testDb, CLIENT_ID, ["openid"]);
     // The token says brahua:read, but the owner's consent no longer does.
-    expect((await rpc("tools/list", {}, await accessToken())).status).toBe(403);
+    const response = await rpc("tools/list", {}, await accessToken());
+    expect(response.status).toBe(403);
+    const challenge = response.headers.get("www-authenticate") ?? "";
+    expect(challenge).toContain("insufficient_scope");
+    expect(challenge).toContain("/.well-known/oauth-protected-resource/api/mcp");
   });
 
   test("a token for another audience, or expired, or forged, is refused", async () => {
