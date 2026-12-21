@@ -77,6 +77,13 @@ export function createAgentsMcpHandler({
           ),
       }).fetch(request);
     },
-    { resource: mcpResource(baseURL), requiredScopes: [READ_SCOPE] },
+    {
+      resource: mcpResource(baseURL),
+      requiredScopes: [READ_SCOPE],
+      // The 401 names every agent scope, not just the one the route needs: clients such as Claude
+      // Code ask for exactly what the challenge says, so with `brahua:read` alone no agent could
+      // ever leave a proposal or report its status.
+      challengeScopes: [...AGENT_SCOPES],
+    },
   );
 }
