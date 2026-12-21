@@ -76,7 +76,32 @@ test("approve and reject with a note; Deshacer puts the decision back @today-tas
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
 
-// TODO(A5 parte B): «the Hoy card appears and disappears». The card comes from part B; after the
-// rebase on it, add here: a pending proposal shows «1 propuesta esperando» on "/" linking to
-// /agents, and deciding it on /agents removes the card.
-test.fixme("the Hoy card appears and disappears @today-tasks", async () => {});
+// The card on Hoy (part B) while a proposal waits, and gone once it is decided. The agents lock
+// means this test's proposal is the only one; `@today-tasks` keeps the board tests away meanwhile.
+test("the Hoy card appears with a pending proposal and goes once it is decided @today-tasks", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveAttribute("data-nav-shortcuts", "ready");
+  // Control: no proposal, no card.
+  await expect(page.getByRole("heading", { name: /propuestas? esperando/ })).toHaveCount(0);
+
+  await insertProposal("Revisar el presupuesto de enero");
+  await page.reload();
+  const card = page.getByRole("region", { name: "1 propuesta esperando" });
+  await expect(card).toBeVisible();
+  const link = card.getByRole("link", { name: "Ver la propuesta" });
+  await expect(link).toHaveAttribute("href", "/agents");
+  await link.click();
+  await expect(page.getByRole("heading", { level: 1, name: "Agentes" })).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-nav-shortcuts", "ready");
+
+  await page.getByRole("button", { name: /Revisar el presupuesto de enero/ }).click();
+  const sheet = page.getByRole("dialog", { name: "Revisar el presupuesto de enero" });
+  await sheet.getByRole("button", { name: "Rechazar" }).click();
+  await expect(sheet).toBeHidden();
+
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveAttribute("data-nav-shortcuts", "ready");
+  await expect(page.getByRole("region", { name: /propuestas? esperando/ })).toHaveCount(0);
+});
