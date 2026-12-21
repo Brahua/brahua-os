@@ -12,7 +12,9 @@
 // of the day, for the briefing), `habitsReminderSource` (evening_review and, from R4, habit_time)
 // and `briefingSource` (`reminders`' own: the one message that merges every module's
 // `briefingFacts`, so it needs the others registered but imports none of them).
+// A5 of `agents`: `agentsReminderSource` (agent_proposal, one notice per new proposal).
 import "server-only";
+import { agentsReminderSource } from "@/modules/agents/reminders-source";
 import { financeReminderSource } from "@/modules/finance/reminders-source";
 import { habitsReminderSource } from "@/modules/habits/reminders-source";
 import { briefingSource } from "@/modules/reminders/briefing-source";
@@ -21,6 +23,7 @@ import { tasksReminderSource } from "@/modules/tasks/reminders-source";
 
 /** Every reminder source of the app. */
 export const SOURCES: readonly ReminderSource[] = [
+  agentsReminderSource,
   briefingSource,
   financeReminderSource,
   habitsReminderSource,

@@ -36,6 +36,7 @@ function context(now: Date, habitTime = true): ReminderContext {
       payment_followup: true,
       evening_review: true,
       habit_time: habitTime,
+      agent_proposal: true,
     },
   };
 }

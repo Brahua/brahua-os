@@ -41,6 +41,7 @@ export type KindSwitches = {
   paymentsEnabled: boolean;
   eveningEnabled: boolean;
   habitTimesEnabled: boolean;
+  agentProposalsEnabled: boolean;
 };
 
 /** Whether the owner left this kind of reminder on. */
@@ -55,6 +56,8 @@ export function isKindEnabled(settings: KindSwitches, kind: ReminderKind): boole
       return settings.eveningEnabled;
     case "habit_time":
       return settings.habitTimesEnabled;
+    case "agent_proposal":
+      return settings.agentProposalsEnabled;
   }
 }
 

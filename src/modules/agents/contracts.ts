@@ -19,3 +19,6 @@ export async function countPendingProposals(db: Database): Promise<number> {
     .where(and(eq(agentProposals.status, "pending"), isNull(agentProposals.deletedAt)));
   return row?.pending ?? 0;
 }
+
+// A5 (part B): the card Hoy shows, composed by src/lib/agent-extensions.tsx.
+export { PendingProposalsCard } from "./components/pending-proposals-card";

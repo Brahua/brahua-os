@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getPendingProposalsSlot } from "@/lib/agent-extensions";
 import { requireOwner } from "@/lib/auth";
 import { getTodayNoteSlot } from "@/lib/note-extensions";
 import { getReviewInviteSlot } from "@/lib/review-extensions";
@@ -46,6 +47,7 @@ export default async function Home() {
     training,
     reviewInvite,
     todayNote,
+    pendingProposals,
   ] = await Promise.all([
     getHabitsDueToday(now),
     getTasksTodaySummary(now),
@@ -58,6 +60,8 @@ export default async function Home() {
     getReviewInviteSlot(now),
     // N1 of notes: «Nota de hoy» (or «Seguir la nota de hoy») under the greeting.
     getTodayNoteSlot(now),
+    // A5 of agents: «N propuestas esperando», or null when nothing waits.
+    getPendingProposalsSlot(),
   ]);
   const today = ownerDateKey(now);
   // evening-close-ritual: from 20:00 (Lima) the header turns into the close of the day.
@@ -68,6 +72,7 @@ export default async function Home() {
     // notice, and the last row of pads must stay reachable under it at full scroll.
     <div className="mx-auto flex w-full max-w-(--content-max) flex-col gap-10 px-4 py-8 pb-[calc(7rem+var(--toast-offset,0px))] md:px-6 lg:py-12 lg:pb-[calc(7rem+var(--toast-offset,0px))]">
       {reviewInvite}
+      {pendingProposals}
       <TodayBoard
         closing={closing}
         header={

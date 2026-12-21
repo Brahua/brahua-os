@@ -29,6 +29,7 @@ const briefingSwitch = () => screen.getByRole("switch", { name: "Resumen de la m
 const paymentsSwitch = () => screen.getByRole("switch", { name: "Avisos de pagos" });
 const eveningSwitch = () => screen.getByRole("switch", { name: "Repaso de la noche" });
 const habitTimesSwitch = () => screen.getByRole("switch", { name: "Hábitos a su hora" });
+const agentProposalsSwitch = () => screen.getByRole("switch", { name: "Propuestas de agentes" });
 const amountsSwitch = () => screen.getByRole("switch", { name: "Montos en Telegram" });
 const briefingTime = () => screen.getByLabelText("Hora del resumen") as HTMLInputElement;
 const eveningTime = () => screen.getByLabelText("Hora del repaso") as HTMLInputElement;
@@ -41,6 +42,7 @@ describe("what it shows", () => {
     expect(paymentsSwitch()).toHaveAttribute("aria-checked", "true");
     expect(eveningSwitch()).toHaveAttribute("aria-checked", "true");
     expect(habitTimesSwitch()).toHaveAttribute("aria-checked", "true");
+    expect(agentProposalsSwitch()).toHaveAttribute("aria-checked", "true");
     expect(amountsSwitch()).toHaveAttribute("aria-checked", "true");
     // Amounts in push start off: a push is read on the lock screen.
     expect(screen.getByRole("switch", { name: "Montos en push" })).toHaveAttribute(
@@ -92,6 +94,7 @@ describe("what it shows", () => {
     expect(paymentsSwitch()).toHaveAccessibleDescription(/un día antes/i);
     expect(eveningSwitch()).toHaveAccessibleDescription(/algún hábito de hoy/);
     expect(habitTimesSwitch()).toHaveAccessibleDescription(/hora que le pongas a un hábito/);
+    expect(agentProposalsSwitch()).toHaveAccessibleDescription(/entre las 22:00 y las 07:00/i);
     expect(amountsSwitch()).toHaveAccessibleDescription(/cuánto es/);
   });
 
@@ -120,6 +123,7 @@ describe("a switch", () => {
       [paymentsSwitch, "paymentsEnabled"],
       [eveningSwitch, "eveningEnabled"],
       [habitTimesSwitch, "habitTimesEnabled"],
+      [agentProposalsSwitch, "agentProposalsEnabled"],
       [amountsSwitch, "showAmountsTelegram"],
     ] as const) {
       actions.updateReminderSettings.mockClear();

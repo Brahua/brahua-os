@@ -1,7 +1,7 @@
 // Validation of Ajustes → Avisos' writes (SPEC-reminders "Pantallas"). Client-safe: the screen
 // runs the same schema before it calls the Server Action. R2 owns the day's reminders (briefing,
 // payments, evening review) and the Telegram amounts switch; R4 adds `habit_times_enabled` (the
-// habits' own times); R5 adds the push amounts switch and, on its own schema, "Canal de avisos".
+// habits' own times); A5 of `agents` adds `agent_proposals_enabled`; R5 adds the push amounts switch and, on its own schema, "Canal de avisos".
 import { z } from "zod";
 import {
   DEFAULT_BRIEFING_TIME,
@@ -33,6 +33,7 @@ export const updateReminderSettingsSchema = z
     eveningEnabled: z.boolean(),
     eveningTime: time,
     habitTimesEnabled: z.boolean(),
+    agentProposalsEnabled: z.boolean(),
     showAmountsTelegram: z.boolean(),
     showAmountsPush: z.boolean(),
   })
@@ -56,6 +57,7 @@ export type ReminderSchedule = {
   eveningEnabled: boolean;
   eveningTime: string;
   habitTimesEnabled: boolean;
+  agentProposalsEnabled: boolean;
   showAmountsTelegram: boolean;
   showAmountsPush: boolean;
 };
@@ -68,6 +70,7 @@ export const DEFAULT_SCHEDULE: ReminderSchedule = {
   eveningEnabled: true,
   eveningTime: DEFAULT_EVENING_TIME,
   habitTimesEnabled: true,
+  agentProposalsEnabled: true,
   showAmountsTelegram: true,
   // A push shows on the lock screen: amounts are off until the owner asks for them.
   showAmountsPush: false,
@@ -81,6 +84,7 @@ export function scheduleOf(row: {
   eveningEnabled: boolean;
   eveningTime: string;
   habitTimesEnabled: boolean;
+  agentProposalsEnabled: boolean;
   showAmountsTelegram: boolean;
   showAmountsPush: boolean;
 }): ReminderSchedule {
@@ -91,6 +95,7 @@ export function scheduleOf(row: {
     eveningEnabled: row.eveningEnabled,
     eveningTime: row.eveningTime.slice(0, 5),
     habitTimesEnabled: row.habitTimesEnabled,
+    agentProposalsEnabled: row.agentProposalsEnabled,
     showAmountsTelegram: row.showAmountsTelegram,
     showAmountsPush: row.showAmountsPush,
   };

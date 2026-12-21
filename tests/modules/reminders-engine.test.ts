@@ -125,6 +125,7 @@ function settings(overrides: Partial<ReminderSettings> = {}): ReminderSettings {
     eveningEnabled: true,
     eveningTime: "21:00:00",
     habitTimesEnabled: true,
+    agentProposalsEnabled: true,
     showAmountsTelegram: true,
     showAmountsPush: false,
     telegramChatId: 42,
@@ -232,6 +233,7 @@ describe("a tick", () => {
           payment_followup: false,
           evening_review: true,
           habit_time: true,
+          agent_proposal: true,
         },
       },
     ]);

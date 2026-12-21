@@ -77,6 +77,7 @@ describe("isKindEnabled", () => {
     paymentsEnabled: true,
     eveningEnabled: true,
     habitTimesEnabled: true,
+    agentProposalsEnabled: true,
   };
 
   test("every kind follows its own switch", () => {
@@ -86,6 +87,7 @@ describe("isKindEnabled", () => {
       payment_followup: "paymentsEnabled",
       evening_review: "eveningEnabled",
       habit_time: "habitTimesEnabled",
+      agent_proposal: "agentProposalsEnabled",
     };
     for (const kind of REMINDER_KINDS) {
       expect(isKindEnabled(ALL_ON, kind)).toBe(true);

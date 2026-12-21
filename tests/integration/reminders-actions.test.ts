@@ -247,6 +247,7 @@ describe("updateReminderSettings", () => {
         eveningEnabled: true,
         eveningTime: "21:00",
         habitTimesEnabled: true,
+        agentProposalsEnabled: true,
         showAmountsTelegram: true,
         showAmountsPush: false,
       },

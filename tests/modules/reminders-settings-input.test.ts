@@ -85,6 +85,7 @@ describe("scheduleOf", () => {
         eveningEnabled: false,
         eveningTime: "22:00:00",
         habitTimesEnabled: false,
+        agentProposalsEnabled: false,
         showAmountsTelegram: false,
         showAmountsPush: true,
       }),
@@ -95,6 +96,7 @@ describe("scheduleOf", () => {
       eveningEnabled: false,
       eveningTime: "22:00",
       habitTimesEnabled: false,
+      agentProposalsEnabled: false,
       showAmountsTelegram: false,
       showAmountsPush: true,
     });

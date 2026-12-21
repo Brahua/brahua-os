@@ -36,6 +36,7 @@ export function ScheduleSection({ initial }: { initial: ReminderSchedule }) {
     evening: useId(),
     eveningTime: useId(),
     habitTimes: useId(),
+    agentProposals: useId(),
     amounts: useId(),
     amountsPush: useId(),
   };
@@ -241,6 +242,15 @@ export function ScheduleSection({ initial }: { initial: ReminderSchedule }) {
         checked={saved.habitTimesEnabled}
         pending={pending}
         onChange={(next) => toggle("habitTimesEnabled", next)}
+      />
+
+      <SwitchRow
+        id={ids.agentProposals}
+        label={SCHEDULE_COPY.agentProposals.label}
+        help={SCHEDULE_COPY.agentProposals.help}
+        checked={saved.agentProposalsEnabled}
+        pending={pending}
+        onChange={(next) => toggle("agentProposalsEnabled", next)}
       />
 
       <SwitchRow

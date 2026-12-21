@@ -239,6 +239,13 @@
       "when": 1797873495426,
       "tag": "0033_agents_proposals",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797890984793,
+      "tag": "0034_agents_proposal_reminders",
+      "breakpoints": true
     }
   ]
 }

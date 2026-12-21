@@ -15,6 +15,8 @@ export const REMINDER_KINDS = [
   "payment_followup",
   "evening_review",
   "habit_time",
+  // A5 of `agents`: a new proposal (one notice per proposal, outside the quiet hours).
+  "agent_proposal",
 ] as const;
 export type ReminderKind = (typeof REMINDER_KINDS)[number];
 

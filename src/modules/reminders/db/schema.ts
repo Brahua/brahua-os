@@ -62,6 +62,8 @@ export const reminderSettings = pgTable(
     eveningEnabled: boolean("evening_enabled").notNull().default(true),
     eveningTime: time("evening_time").notNull().default(DEFAULT_EVENING_TIME),
     habitTimesEnabled: boolean("habit_times_enabled").notNull().default(true),
+    // A5 of `agents`: the notice of a new proposal.
+    agentProposalsEnabled: boolean("agent_proposals_enabled").notNull().default(true),
     showAmountsTelegram: boolean("show_amounts_telegram").notNull().default(true),
     // Amounts show on the lock screen: off unless the owner asks.
     showAmountsPush: boolean("show_amounts_push").notNull().default(false),
