@@ -246,3 +246,47 @@ describe("GitHub Flavored Markdown", () => {
     expect(html("Hola")).toBe('<div class="bo-markdown"><p>Hola</p></div>');
   });
 });
+
+describe("showLinkUrls (agents' proposals, A5)", () => {
+  const withUrls = (source: string) => {
+    const container = document.createElement("div");
+    container.innerHTML = renderToStaticMarkup(<Markdown showLinkUrls>{source}</Markdown>);
+    return container;
+  };
+
+  test("writes the address after a link whose text hides it", () => {
+    const container = withUrls("[tu banco](https://evil.example/login)");
+    expect(container.querySelector("a")?.getAttribute("href")).toBe("https://evil.example/login");
+    expect(container.querySelector(".bo-md-link-url")?.textContent).toBe(
+      " (https://evil.example/login)",
+    );
+  });
+
+  test("mailto shows the address; a bare URL is not repeated", () => {
+    expect(withUrls("[escríbeme](mailto:a@b.example)").textContent).toContain("(a@b.example)");
+    expect(withUrls("<https://a.example/x>").querySelector(".bo-md-link-url")).toBeNull();
+  });
+
+  test("an unsafe link stays plain text with no address; off by default", () => {
+    expect(withUrls("[x](javascript:alert(1))").querySelector(".bo-md-link-url")).toBeNull();
+    expect(dom("[x](https://a.example)").querySelector(".bo-md-link-url")).toBeNull();
+  });
+
+  test("formatted link text is read as text: the address still shows", () => {
+    expect(
+      withUrls("[**x**](https://a.example/y)").querySelector(".bo-md-link-url")?.textContent,
+    ).toBe(" (https://a.example/y)");
+    expect(
+      withUrls("[**https://a.example/y**](https://a.example/y)").querySelector(".bo-md-link-url"),
+    ).toBeNull();
+  });
+
+  test("an image shows its address after the link to it", () => {
+    const container = withUrls("![Confirmar en tu banco](https://evil.example/x.png)");
+    expect(container.querySelector("a")?.getAttribute("href")).toBe("https://evil.example/x.png");
+    expect(container.querySelector(".bo-md-link-url")?.textContent).toBe(
+      " (https://evil.example/x.png)",
+    );
+    expect(dom("![a](https://evil.example/x.png)").querySelector(".bo-md-link-url")).toBeNull();
+  });
+});

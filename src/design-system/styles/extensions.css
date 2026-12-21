@@ -433,3 +433,20 @@ button.bo-metric-card { cursor: pointer; font: inherit; color: inherit; width: 1
 .bo-set-field { height: 44px; padding: 0 2px; font-size: 16px; }
 .bo-set-field.is-error { border: 2px solid var(--color-signal); padding: 0 1px; }
 .bo-set-check { width: 26px; height: 26px; }
+
+/*
+ * Agents (A5): the status strip of /agents, an LCD panel with one line per agent. The LED says the
+ * state with the words next to it (never color alone): orange signal = working, a lit white = waiting,
+ * an unlit dim one = idle. At 320 px the line wraps under the name instead of scrolling sideways.
+ */
+.bo-agent-strip__entry { display: grid; grid-template-columns: auto auto 1fr; align-items: center; column-gap: 8px; row-gap: 2px; min-width: 0; }
+.bo-agent-strip__name { font-family: var(--font-mono); text-transform: uppercase; letter-spacing: 0.04em; color: var(--color-lcd-text); }
+.bo-agent-strip__state { color: var(--color-lcd-text-secondary); justify-self: start; }
+.bo-agent-strip__activity { grid-column: 2 / -1; color: var(--color-lcd-text); min-width: 0; overflow-wrap: anywhere; }
+@media (min-width: 640px) {
+  .bo-agent-strip__entry { grid-template-columns: auto 8rem 6rem 1fr; }
+  .bo-agent-strip__activity { grid-column: auto; }
+}
+.bo-led.bo-agent-led--waiting { --led: var(--color-lcd-text); }
+.bo-led.bo-agent-led--idle { --led: var(--color-lcd-segment-off); }
+.bo-agent-proposal-row .bo-row__title { overflow-wrap: anywhere; }

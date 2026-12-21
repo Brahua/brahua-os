@@ -2,16 +2,10 @@
 // the reminder of a new proposal and the card on Hoy. Client-safe, no server code. The /agents
 // page's copy lives in agents-copy.ts.
 import type { AgentName } from "./agents-constants";
+import { AGENT_LABELS } from "./agents-copy";
 
-/**
- * How each agent is named on screen and in notices. The name is self-declared by the agent (every
- * Claude Code agent shares one OAuth client): display only, never used for anything about access.
- */
-export const AGENT_LABELS: Record<AgentName, string> = {
-  lab: "Lab",
-  music: "Music",
-  alimentacion: "Alimentación",
-};
+// One map of names for the whole module (the /agents page owns it).
+export { AGENT_LABELS } from "./agents-copy";
 
 /**
  * «Lab dejó una propuesta: Pausar pet-care». The title is the agent's (≤ 120, control and format

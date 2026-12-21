@@ -262,3 +262,10 @@
 .bo-markdown sup {
   line-height: 0;
 }
+
+/* `showLinkUrls` (agents' proposals): where a link goes, written out after its text. */
+.bo-markdown .bo-md-link-url {
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+  font-size: 0.875em;
+}

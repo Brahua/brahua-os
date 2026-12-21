@@ -37,3 +37,9 @@ export const AGENT_IDLE_AFTER_MS = 30 * 60 * 1000;
 /** The tools whose calls `agent_events` records (writes only). */
 export const AGENT_EVENT_TOOLS = ["create_proposal", "withdraw_proposal", "set_status"] as const;
 export type AgentEventTool = (typeof AGENT_EVENT_TOOLS)[number];
+
+/**
+ * How long the owner's «Deshacer» of a decision stays valid, from `decided_at` (like the bot's
+ * captures; decisión autónoma para revisar con el owner): the agent may already have acted on it.
+ */
+export const DECISION_UNDO_WINDOW_MS = 24 * 60 * 60 * 1000;

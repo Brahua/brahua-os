@@ -85,6 +85,12 @@ export type MarkdownProps = {
   unknownNoteLinks?: UnknownNoteLinks;
   /** The notes' controls on task list items (see `MarkdownTaskItems`). */
   taskItems?: MarkdownTaskItems;
+  /**
+   * Write each external or mailto link's address after its text (unless the text is the address),
+   * for text someone else wrote: the agents' proposals (SPEC-agents A5), where a link's words
+   * could hide where it goes.
+   */
+  showLinkUrls?: boolean;
 };
 
 const HEADING_LEVELS = [1, 2, 3, 4, 5, 6] as const;
@@ -280,6 +286,50 @@ function linkedTaskState(
   return { name: view.name, done: resolved?.done ?? null, gone: false };
 }
 
+/** The plain text of rendered children (formatted link text: `[**x**](url)` reads «x»). */
+function nodeText(node: ReactNode): string {
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (Array.isArray(node)) return node.map(nodeText).join("");
+  if (isValidElement<{ children?: ReactNode }>(node)) return nodeText(node.props.children);
+  return "";
+}
+
+/** Links followed by their address (`showLinkUrls`); note links and unsafe ones stay as they are. */
+const LINK_URL_COMPONENTS: Partial<Components> = {
+  a(props) {
+    const link = BASE_COMPONENTS.a
+      ? (BASE_COMPONENTS.a as (p: typeof props) => ReactNode)(props)
+      : null;
+    const { href, children } = props;
+    const noteLink = (props as Record<string, unknown>)["data-note-link"];
+    const kind = href && noteLink === undefined ? linkKind(href) : null;
+    if (!href || (kind !== "external" && kind !== "mailto")) return link;
+    const address = kind === "mailto" ? href.slice("mailto:".length) : href;
+    const text = nodeText(children);
+    if (text === href || text === address) return link;
+    return (
+      <>
+        {link}
+        <span className="bo-md-link-url"> ({address})</span>
+      </>
+    );
+  },
+  /** An image is a link to its file: its address shows too (its alt text could claim anything). */
+  img(props) {
+    const image = BASE_COMPONENTS.img
+      ? (BASE_COMPONENTS.img as (p: typeof props) => ReactNode)(props)
+      : null;
+    const { src } = props;
+    if (typeof src !== "string" || !isExternalHref(src)) return image;
+    return (
+      <>
+        {image}
+        <span className="bo-md-link-url"> ({src})</span>
+      </>
+    );
+  },
+};
+
 /** Renders untrusted Markdown (GFM) as sanitized, design-system styled HTML. */
 export function Markdown({
   children,
@@ -288,6 +338,7 @@ export function Markdown({
   noteLinks,
   unknownNoteLinks = "saved",
   taskItems,
+  showLinkUrls = false,
 }: MarkdownProps) {
   // A new nonce on every render (the placeholders never reach the output).
   const tokens = tokenizeNoteLinks(children);
@@ -314,6 +365,7 @@ export function Markdown({
           ...BASE_COMPONENTS,
           ...headingComponents(headingOffset),
           ...(taskItems ? taskItemComponents(marks, taskItems) : {}),
+          ...(showLinkUrls ? LINK_URL_COMPONENTS : {}),
         }}
       >
         {tokens.source}
