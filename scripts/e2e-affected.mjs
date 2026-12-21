@@ -30,6 +30,7 @@ import { pathToFileURL } from "node:url";
  * spec imports and which routes it opens: a new spec or route must be added here.
  */
 export const SPEC_MODULES = {
+  "agents.spec.ts": ["agents", "today"],
   "areas-order.spec.ts": ["core"],
   "areas.spec.ts": ["core"],
   "capture-nl-finance.spec.ts": ["finance", "tasks", "projects"],

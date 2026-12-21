@@ -6,6 +6,7 @@
 // Component that imports this registry, so a manifest must never import server-only code
 // (database, auth, `server-only` modules) or it ends up in the browser bundle.
 import type { LucideIcon } from "lucide-react";
+import { agentsModule } from "@/modules/agents/module";
 import { areasModule, settingsModule } from "@/modules/core/module";
 import { financeModule } from "@/modules/finance/module";
 import { goalsModule } from "@/modules/goals/module";
@@ -64,6 +65,7 @@ export const MODULES: readonly ModuleManifest[] = [
   learningModule,
   notesModule,
   healthModule,
+  agentsModule,
   areasModule,
   settingsModule,
 ];
