@@ -192,7 +192,7 @@ export const createProposalTool = defineAgentTool({
 Tomadas durante A2–A5 (detalle en `docs/HANDOFF.md` → «Cómo funciona agents» y en `tasks/archive/agents-todo.md`):
 
 - Tope de **10 propuestas al día por conexión**, compartido por todos los agentes (comparten cliente OAuth).
-- Avisos de propuestas con **horas de silencio 22:00–07:00** (Lima): lo que llega de noche, o un aviso que no salió de día, sale a las 07:00, una sola vez; interruptor propio «Propuestas de agentes», encendido por defecto.
+- **Aceptada por el owner (2026-12-21):** avisos de propuestas con **horas de silencio 22:00–07:00** (Lima): lo que llega de noche, o un aviso que no salió de día, sale a las 07:00, una sola vez; interruptor propio «Propuestas de agentes», encendido por defecto.
 - **«Deshacer»** de una decisión durante 24 h desde el aviso; deshacer devuelve la propuesta a pendiente sin nota.
 - `/agents`: bandeja de la más antigua a la más nueva, historial de las 50 últimas; un agente libre no muestra su última línea; decidir espera al servidor.
 - `/api/mcp` exige el **consentimiento en cada petición** (una consulta más) para que revocar corte al instante; el 401 anuncia `offline_access`.
