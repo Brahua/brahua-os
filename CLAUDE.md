@@ -443,3 +443,24 @@ Recurring review findings and incidents, turned into rules. Apply them before re
   the work staged and the message in the scratchpad, and the orchestrator commits it (`git commit -F`), or the agent uses
   `/usr/bin/git`.
 
+## Lessons from `agents` (retrospective, 2026-12-21)
+
+- **MCP clients ask for what the 401 says:** Claude Code requested only the scopes in `WWW-Authenticate`, so with
+  `brahua:read` alone no agent could write, and without `offline_access` it got no refresh token. `challengeScopes`
+  names every agent scope plus `offline_access`; a test asserts the exact header.
+- **A JWT outlives its revocation:** verified locally, an access token kept working for up to an hour after
+  «Revocar» or a recovery. The resource checks the owner's consent on every request and uses only the scopes it still
+  grants; the 401 says `invalid_token` so the client refreshes instead of resending. Prove it with a token from the
+  real OAuth flow (that is what shows `sub` and `azp` match the consent row), not only with tokens signed in the test.
+- **Recovery clears every credential, including the agents':** refresh tokens outlive sessions on purpose, so
+  `pnpm auth:owner` deletes OAuth tokens and consents of every user (one owner; a new `OWNER_EMAIL` must not leave the
+  old user's agents in), sessions first so a refresh in flight fails its foreign key.
+- **Parallel slices share a contract commit, not a contract PR:** the shared read went in a base commit that the first
+  PR carried to `main`; the second slice rebased with `git rebase --onto origin/main <base>` after the squash. Both
+  slices defined the same labels map: name in the brief which file owns shared copy.
+- **Review every slice before its one push:** each review (code, security) found something worth fixing first:
+  focus lost to a history row with the same id, image links that hid their URL, a 401 without `invalid_token`, a
+  reminder comment that said the opposite of the code. A new E2E spec's first real run is `update-screenshots.yml`.
+- **zsh is not bash:** `$FILES` with several paths does not split (Prettier and ESLint "found no files" and passed:
+  use arrays), and `"$C:tasks/…"` applies the `:t` modifier (write `${C}:tasks/…`). Check a gate's output, not only
+  its exit code.
