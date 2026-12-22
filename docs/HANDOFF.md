@@ -1,7 +1,7 @@
 # Traspaso entre sesiones
 
 > Punto de entrada para retomar el trabajo en una sesión nueva. Se actualiza al cerrar cada tarea o sesión.
-> Última actualización: 2026-11-05 (`health` **cerrado** con E5: los tres hallazgos del Checkpoint (línea desde dos sesiones, «Nota» una vez, copiar a las series vacías al marcar), retrospectiva, backlog y archivo. El hábito «Gimnasio» está creado y enlazado. **Siguiente:** cargar las rutinas reales del owner (las pasa él) y los gráficos de «Resumen» cuando exista el diseño; el orden del mapa quedó completo).
+> Última actualización: 2026-12-21 (`agents` **cerrado** con A6: Checkpoint final del owner de punta a punta, retrospectiva, backlog y archivo; los agentes de `brahua-agents` usan Linear para su trabajo y brahua-os para contexto, propuestas y estado. **Siguiente:** sin módulo en curso; el owner revisa las decisiones autónomas de «Cómo funciona agents»).
 
 ## Cómo retomar
 
