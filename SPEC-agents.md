@@ -1,6 +1,6 @@
 # Spec: agents
 
-> Módulo `agents` del [mapa de capacidades](CAPABILITY-MAP.md) · Depende de `core`, `tasks` y `reminders` · Lee de `projects`, `goals`, `learning`, `notes`, `habits`, `health` y `household` · Estado: **APROBADA v1.1** (2026-12-21; v1.0 el 2026-12-20). v1.1: el trabajo de las marcas vive en **Linear**, no en brahua-os.
+> Módulo `agents` del [mapa de capacidades](CAPABILITY-MAP.md) · Depende de `core`, `tasks` y `reminders` · Lee de `projects`, `goals`, `learning`, `notes`, `habits`, `health` y `household` · Estado: **CERRADO el 2026-12-21** (APROBADA v1.1 el 2026-12-21; v1.0 el 2026-12-20). v1.1: el trabajo de las marcas vive en **Linear**, no en brahua-os.
 
 ## Objetivo
 
@@ -186,6 +186,17 @@ export const createProposalTool = defineAgentTool({
 3. Una propuesta de Lab genera exactamente un aviso, aparece en Hoy y en `/agents`, y mi decisión con nota vuelve a Lab por `list_my_proposals`.
 4. Ninguna herramienta devuelve datos de finanzas; sin token → 401, sin alcance → 403, revocado → falla al instante.
 5. El login con contraseña y con passkey sigue funcionando en el computador y en el iPhone después de A1.
+
+## Decisiones autónomas para revisar con el owner
+
+Tomadas durante A2–A5 (detalle en `docs/HANDOFF.md` → «Cómo funciona agents» y en `tasks/archive/agents-todo.md`):
+
+- Tope de **10 propuestas al día por conexión**, compartido por todos los agentes (comparten cliente OAuth).
+- **Aceptada por el owner (2026-12-21):** avisos de propuestas con **horas de silencio 22:00–07:00** (Lima): lo que llega de noche, o un aviso que no salió de día, sale a las 07:00, una sola vez; interruptor propio «Propuestas de agentes», encendido por defecto.
+- **«Deshacer»** de una decisión durante 24 h desde el aviso; deshacer devuelve la propuesta a pendiente sin nota.
+- `/agents`: bandeja de la más antigua a la más nueva, historial de las 50 últimas; un agente libre no muestra su última línea; decidir espera al servidor.
+- `/api/mcp` exige el **consentimiento en cada petición** (una consulta más) para que revocar corte al instante; el 401 anuncia `offline_access`.
+- Se aceptan clientes MCP del protocolo 2025 sin estado; el cuerpo de `/api/mcp` se limita a 128 KB.
 
 ## Preguntas abiertas
 
